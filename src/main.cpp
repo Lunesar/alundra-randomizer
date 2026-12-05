@@ -152,6 +152,8 @@ namespace
             << "  --outputlog=PATH       Spoiler log .json (default: next to the output ROM).\n"
             << "  --preset=NAME          Preset in ./presets/ (prompted; Enter selects default).\n"
             << "  --permalink[=CODE]     Rebuild a seed. Prompts when CODE is omitted.\n"
+            << "  --gameplay-shoulder-equipment=on|off\n"
+            << "                         Force shoulder-button equipment swapping for this patch.\n"
             << "  --seedcount=N          How many seeds to generate (default: 1).\n"
             << "  --only-logic           Write the log only. No disc image or input ROM.\n"
             << "  --graph                Write ./logic.dot.\n"
@@ -170,6 +172,7 @@ namespace
             << "  alundra-randomizer --preset=default --verbose --nopause\n"
             << "  alundra-randomizer --input=\"Alundra (USA) (Rev 1).bin\" --outputrom=./seeds/\n"
             << "  alundra-randomizer --permalink --nopause\n"
+            << "  alundra-randomizer --permalink --gameplay-shoulder-equipment=off --nopause\n"
             << "  alundra-randomizer --only-logic --preset=default --outputlog=./spoiler.json --nopause\n"
             << "  alundra-randomizer --preset=default --placement-out=./seeds/ --nopause\n"
             << "  alundra-randomizer --placement-in=./seeds/placement.json --nopause\n";
@@ -719,6 +722,12 @@ void generate(const ArgumentDictionary& args)
     RandomizerOptions options = use_placement_options
         ? RandomizerOptions(placement.options_json, game_data, world)
         : RandomizerOptions(args, game_data, world);
+    if(args.contains("gameplay-shoulder-equipment"))
+    {
+        options.apply_gameplay_shoulder_equipment_override(args);
+        std::cout << "Gameplay shoulder equipment: "
+                  << (options.gameplay_shoulder_equipment() ? "on" : "off") << ".\n";
+    }
     PersonalSettings personal_settings(args);
 
     game_data.apply_options(options);

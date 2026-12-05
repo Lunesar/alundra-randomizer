@@ -213,6 +213,23 @@ void RandomizerOptions::apply_game_settings_json(const Json& json)
     }
 }
 
+void RandomizerOptions::apply_gameplay_shoulder_equipment_override(const ArgumentDictionary& args)
+{
+    constexpr const char* NAME = "gameplay-shoulder-equipment";
+    if(!args.contains(NAME))
+        return;
+
+    std::string value = args.get_string(NAME);
+    stringtools::trim(value);
+    stringtools::to_lower(value);
+    if(value == "on")
+        _gameplay_shoulder_equipment = true;
+    else if(value == "off")
+        _gameplay_shoulder_equipment = false;
+    else
+        throw RandomizerException("--gameplay-shoulder-equipment must be on or off.");
+}
+
 void RandomizerOptions::apply_randomizer_settings_json(const Json& json, const GameData& game_data, const RandomizerWorld& world)
 {
     for(auto& [key, value] : json.items())

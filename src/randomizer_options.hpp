@@ -58,8 +58,10 @@ private:
     /// Casino win counts required on each minigame in order to obtain the second reward
     uint8_t _casino_win_count_for_last_reward = 4;
 
-    /// During gameplay, L1/R1 cycle the equipped item and L2/R2 cycle the equipped weapon
-    bool _gameplay_shoulder_equipment = false;
+    /// During gameplay, L1/R1 cycle the equipped item and L2/R2 cycle the equipped weapon.
+    /// A permalink does not store this. It stays on unless the player passes
+    /// --gameplay-shoulder-equipment=off at patch time.
+    bool _gameplay_shoulder_equipment = true;
 
     // ------------- Randomization settings -------------
 
@@ -123,6 +125,7 @@ public:
     [[nodiscard]] uint16_t starting_gold() const { return _starting_gold; }
     [[nodiscard]] uint8_t casino_win_count_for_last_reward() const { return _casino_win_count_for_last_reward; }
     [[nodiscard]] bool gameplay_shoulder_equipment() const { return _gameplay_shoulder_equipment; }
+    void apply_gameplay_shoulder_equipment_override(const ArgumentDictionary& args);
 
     [[nodiscard]] const std::map<uint16_t, uint8_t>& fixed_item_sources() const { return _fixed_item_sources; }
     [[nodiscard]] const std::vector<uint16_t>& item_sources_without_progression() const { return _item_sources_without_progression; }

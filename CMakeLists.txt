@@ -161,3 +161,4 @@ target_compile_definitions(placement_remote_test PRIVATE
 add_executable(progressive_logic_test tests/progressive_logic_test.cpp ${SOURCES})
 add_executable(shop_throw_test tests/shop_throw_test.cpp ${SOURCES})
 add_executable(shop_capacity_test tests/shop_capacity_test.cpp ${SOURCES})
+add_executable(shoulder_equipment_option_test tests/shoulder_equipment_option_test.cpp ${SOURCES})
