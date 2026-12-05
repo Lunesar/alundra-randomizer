@@ -136,6 +136,7 @@ Json RandomizerOptions::to_json(const GameData& game_data, const RandomizerWorld
     json["gameSettings"]["startingMana"] = _starting_mana;
     json["gameSettings"]["startingGold"] = _starting_gold;
     json["gameSettings"]["casinoWinCountForLastReward"] = _casino_win_count_for_last_reward;
+    json["gameSettings"]["gameplayShoulderEquipment"] = _gameplay_shoulder_equipment;
 
     // Randomizer settings
     json["randomizerSettings"]["allowSpoilerLog"] = _allow_spoiler_log;
@@ -205,6 +206,8 @@ void RandomizerOptions::apply_game_settings_json(const Json& json)
             _starting_gold = value;
         else if(key == "casinoWinCountForLastReward")
             _casino_win_count_for_last_reward = value;
+        else if(key == "gameplayShoulderEquipment")
+            _gameplay_shoulder_equipment = value;
         else
             throw RandomizerException("Unknown key '" + key + "' in preset game settings JSON");
     }

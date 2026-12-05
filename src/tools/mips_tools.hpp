@@ -40,7 +40,7 @@ public:
     MipsCode& addiu(const MipsRegister& reg, uint16_t value) { return this->addiu(reg, reg, value); }
 
     MipsCode& logical_and(const MipsRegister& reg_to, const MipsRegister& reg_from_1, const MipsRegister& reg_from_2);
-//  MipsCode& andi(const MipsRegister& reg_to, const MipsRegister& reg_from, uint16_t value);
+    MipsCode& andi(const MipsRegister& reg_to, const MipsRegister& reg_from, uint16_t value);
 
     MipsCode& lui(const MipsRegister& reg, uint16_t value);
 

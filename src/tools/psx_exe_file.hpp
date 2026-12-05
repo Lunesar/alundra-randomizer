@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "binary_file.hpp"
+#include "exception.hpp"
 #include "mips_tools.hpp"
 
 class PsxExeFile : public BinaryFile
@@ -64,8 +65,13 @@ public:
 
     uint32_t inject_code(const MipsCode& code)
     {
+        if(code.size() % 4)
+            throw RandomizerException("Injected code size is not a multiple of 4.");
+
         _prepended_bytes.insert(_prepended_bytes.begin(), code.begin(), code.end());
         uint32_t effective_addr = _initial_code_start_addr - _prepended_bytes.size();
+        if(effective_addr & 3)
+            throw RandomizerException("Injected code address is not word-aligned.");
         return effective_addr;
     }
 

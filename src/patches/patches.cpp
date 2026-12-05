@@ -31,6 +31,7 @@
 #include "patch_edit_global_strings.hpp"
 #include "patch_adapt_blue_chest.hpp"
 #include "patch_set_casino_win_count.hpp"
+#include "patch_gameplay_shoulder_equipment.hpp"
 
 void execute_patches(const std::vector<std::unique_ptr<GamePatch>>& patches,
                      BinaryFile& data_file, PsxExeFile& exe_file,
@@ -79,6 +80,8 @@ void apply_randomizer_patches(BinaryFile& data, PsxExeFile& exe,
         patches.emplace_back(std::make_unique<PatchProgressiveItems>(!options.split_boots_effects()));
     if(options.original_game_balance())
         patches.emplace_back(std::make_unique<PatchOriginalGameBalance>());
+    if(options.gameplay_shoulder_equipment())
+        patches.emplace_back(std::make_unique<PatchGameplayShoulderEquipment>());
 
     // First injection. Later patches land below this address and leave it put.
     if(slot != nullptr)

@@ -252,6 +252,18 @@ MipsCode& MipsCode::logical_and(const MipsRegister& reg_to, const MipsRegister& 
     return *this;
 }
 
+MipsCode& MipsCode::andi(const MipsRegister& reg_to, const MipsRegister& reg_from, uint16_t value)
+{
+    // 0011 00ss ssst tttt iiii iiii iiii iiii
+    uint32_t opcode = 0x30000000;
+    opcode |= reg_from.code() << 21;
+    opcode |= reg_to.code() << 16;
+    opcode |= value;
+
+    this->add_long_le(opcode);
+    return *this;
+}
+
 MipsCode& MipsCode::beq(const MipsRegister& reg_1, const MipsRegister& reg_2, const std::string& label)
 {
     _pending_branches[this->size()] = label;

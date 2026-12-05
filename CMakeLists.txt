@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.21)
 
-project(alundra-randomizer VERSION 1.3.8 LANGUAGES CXX)
+project(alundra-randomizer VERSION 1.3.9 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -109,6 +109,7 @@ set(SOURCES
         "src/patches/patch_edit_global_strings.hpp"
         "src/patches/patch_adapt_blue_chest.hpp"
         "src/patches/patch_set_casino_win_count.hpp"
+        "src/patches/patch_gameplay_shoulder_equipment.hpp"
 
         "src/patches/game_patch.hpp"
         "src/patches/patches.hpp"
