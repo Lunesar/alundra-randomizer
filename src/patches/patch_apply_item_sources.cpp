@@ -50,6 +50,8 @@ namespace
     // grow. Max quantity 0 therefore looks like a full bag. A remote item is
     // not an inventory stack: report success and leave the count alone. The
     // shop script then takes the gilder and clears the counter.
+    // Any other id still goes to GiveItem. A full healing stack has to come
+    // back as failure, or the clerk takes the gilder and the stack stays put.
     constexpr uint32_t SHOP_RECEIVE_CALL = 0x2117C; // 8004097C
     constexpr uint32_t SHOP_RECEIVE_WORDS[] = { 0x0C00D205, 0x00E08021 }; // jal 80034814; addu s0, a3, zero
     constexpr uint32_t CAN_RECEIVE = 0x80034814;

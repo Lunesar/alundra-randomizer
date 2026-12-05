@@ -31,12 +31,59 @@ public:
         uint32_t func_addr = inject_func_alter_item_id(exe);
         exe.set_code(0x303F4, MipsCode().jal(func_addr));
 
-        // Modify the behavior of TryIncreasingItemQuantityInInventory which can behave weirdly
-        // when trying to increase a progressive item quantity
-        exe.set_code(0x14DFC, MipsCode().addiu(reg_V0, 0x1));
+        // The vanilla helper compared the quantity of the id passed in with
+        // the quantity TryIncrease returned. A progressive grant reads the
+        // owned tier (Leather Armor is already 1) and then increments the
+        // next tier, which is also 1, so that compare looked like a full bag.
+        // Forcing the return to quantity + 1 made the sale succeed, and it
+        // also made a full healing stack succeed: the shop takes the gilder
+        // whenever the return is non-zero, and TryIncrease writes nothing
+        // once the stack is full.
+        install_quantity_grew(exe, func_addr);
     }
 
 private:
+    // 0x800345DC. Non-zero means the granted stack grew. The shop script
+    // charges gilder only then. The vanilla compare at 0x14DFC stays in
+    // place and is not reached.
+    static void install_quantity_grew(PsxExeFile& exe, uint32_t resolver)
+    {
+        constexpr uint32_t GREW_ENTRY = 0x14DDC;
+        constexpr uint32_t GET_QUANTITY = 0x8004FAC4;
+        constexpr uint32_t TRY_INCREASE = 0x8004FBE4;
+
+        MipsCode func;
+        func.addiu(reg_SP, 0xFFE0);
+        func.sw(reg_RA, reg_SP, 28);
+        func.sw(reg_S0, reg_SP, 24);
+        func.sw(reg_S1, reg_SP, 20);
+        func.sw(reg_S2, reg_SP, 16);
+
+        func.addu(reg_S0, reg_A0, reg_ZERO);
+        func.jal(resolver);
+        func.addu(reg_S1, reg_A0, reg_ZERO);
+
+        func.addu(reg_A0, reg_S1, reg_ZERO);
+        func.jal(GET_QUANTITY);
+        func.addu(reg_S2, reg_V0, reg_ZERO);
+
+        func.addu(reg_A0, reg_S0, reg_ZERO);
+        func.jal(TRY_INCREASE);
+        func.slt(reg_V0, reg_S2, reg_V0);
+
+        func.lw(reg_RA, reg_SP, 28);
+        func.lw(reg_S0, reg_SP, 24);
+        func.lw(reg_S1, reg_SP, 20);
+        func.lw(reg_S2, reg_SP, 16);
+        func.addiu(reg_SP, 0x20);
+        func.jr(reg_RA);
+
+        const uint32_t injected = exe.inject_code(func);
+        MipsCode site;
+        site.j(injected);
+        exe.set_code(GREW_ENTRY, site);
+    }
+
     uint32_t inject_func_alter_item_id(PsxExeFile& exe) const
     {
         MipsCode func;
