@@ -93,6 +93,7 @@ set(SOURCES
         "src/patches/patch_remove_useless_cephas.hpp"
         "src/patches/patch_remove_cutscenes.hpp"
         "src/patches/patch_softlock_entrances.hpp"
+        "src/patches/patch_magyscar_pit.hpp"
         "src/patches/patch_set_king_snow_death_count.hpp"
         "src/patches/patch_remove_items_fanfare.hpp"
         "src/patches/patch_fix_wrong_map_transitions.hpp"

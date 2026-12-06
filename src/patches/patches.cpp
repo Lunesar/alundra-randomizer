@@ -17,6 +17,7 @@
 #include "patch_remove_useless_cephas.hpp"
 #include "patch_remove_cutscenes.hpp"
 #include "patch_softlock_entrances.hpp"
+#include "patch_magyscar_pit.hpp"
 #include "patch_set_king_snow_death_count.hpp"
 #include "patch_remove_items_fanfare.hpp"
 #include "patch_fix_wrong_map_transitions.hpp"
@@ -63,6 +64,7 @@ void apply_randomizer_patches(BinaryFile& data, PsxExeFile& exe,
     patches.emplace_back(std::make_unique<PatchRemoveUselessCephas>());
     patches.emplace_back(std::make_unique<PatchRemoveCutscenes>());
     patches.emplace_back(std::make_unique<PatchSoftlockEntrances>());
+    patches.emplace_back(std::make_unique<PatchMagyscarPit>());
     patches.emplace_back(std::make_unique<PatchSetKingSnowDeathCount>(options.king_snow_death_count()));
     patches.emplace_back(std::make_unique<PatchRemoveItemsFanfare>());
     patches.emplace_back(std::make_unique<PatchFixItemNamesInTextboxes>());

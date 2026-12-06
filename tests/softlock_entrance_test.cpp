@@ -13,6 +13,7 @@
 #include "../src/game/game_data.hpp"
 #include "../src/game/room_strings.hpp"
 #include "../src/model/randomizer_world.hpp"
+#include "../src/patches/patch_magyscar_pit.hpp"
 #include "../src/patches/patch_remove_cutscenes.hpp"
 #include "../src/patches/patch_softlock_entrances.hpp"
 #include "../src/tools/psx_exe_file.hpp"
@@ -879,6 +880,98 @@ namespace
         check_magyscar_flow(data);
         check_magyscar_text(data, fissure);
     }
+
+    struct Collision
+    {
+        uint32_t grid;
+        int width;
+        int height;
+    };
+
+    Collision collision_of(const BinaryFile& data, uint16_t map)
+    {
+        const uint32_t room = data.get_long_le(0x28 + map * 4);
+        const uint32_t block = room + data.get_long_le(room + 4);
+        return {
+            block + 4 + 256 * 6,
+            data.get_byte(block),
+            data.get_byte(block + 1)
+        };
+    }
+
+    uint32_t tile_at(const Collision& map, int x, int y)
+    {
+        return map.grid + static_cast<uint32_t>(x + y * map.width) * 8u;
+    }
+
+    std::vector<uint8_t> copy_tiles(const BinaryFile& data, const Collision& map)
+    {
+        std::vector<uint8_t> tiles(static_cast<size_t>(map.width) * static_cast<size_t>(map.height) * 8u);
+        for(size_t index = 0; index < tiles.size(); ++index)
+            tiles[index] = data.get_byte(map.grid + static_cast<uint32_t>(index));
+        return tiles;
+    }
+
+    // Map 90's pool becomes shallow. Map 88's chest water and Coastal Cave stay deep.
+    void check_pit_water()
+    {
+        if(!std::filesystem::exists(DATAS_PATH))
+        {
+            std::cout << "DATAS.BIN missing; skipped the Magyscar pit check" << std::endl;
+            return;
+        }
+
+        const GameData game_data;
+        RandomizerWorld world(game_data);
+        BinaryFile data(DATAS_PATH);
+        const Collision pit = collision_of(data, MAP_MAGYSCAR_90);
+        const Collision chest_water = collision_of(data, MAP_MAGYSCAR_88);
+        const Collision coastal = collision_of(data, 70);
+        const std::vector<uint8_t> pit_before = copy_tiles(data, pit);
+        const std::vector<uint8_t> chest_before = copy_tiles(data, chest_water);
+        const std::vector<uint8_t> coastal_before = copy_tiles(data, coastal);
+
+        PatchMagyscarPit().alter_datas_file(data, game_data, world);
+
+        check(copy_tiles(data, chest_water) == chest_before, "Magyscar chest-room water changed");
+        check(copy_tiles(data, coastal) == coastal_before, "Coastal Cave water changed");
+
+        int shallow = 0;
+        int deep = 0;
+        for(int y = 0; y < pit.height; ++y)
+        {
+            for(int x = 0; x < pit.width; ++x)
+            {
+                const size_t index = static_cast<size_t>(x + y * pit.width) * 8u;
+                const uint32_t at = tile_at(pit, x, y);
+                const bool was_deep = (pit_before[index + 1] & 0x0E) == 0x08;
+                for(int byte = 0; byte < 8; ++byte)
+                {
+                    if(byte == 1 && was_deep)
+                        continue;
+                    check(data.get_byte(at + static_cast<uint32_t>(byte)) == pit_before[index + static_cast<size_t>(byte)],
+                          "Magyscar pit changed a byte other than the water ground");
+                }
+                const uint8_t ground = data.get_byte(at + 1);
+                if((ground & 0x0E) == 0x08)
+                    ++deep;
+                if(!was_deep)
+                    continue;
+
+                const bool inside = x >= 18 && x <= 26 && y >= 32 && y <= 41;
+                check(inside, "A deep tile outside the pit was rewritten");
+                const uint8_t expected = pit_before[index + 1] == 0x08 ? 0x02 : 0x12;
+                check(pit_before[index + 1] == 0x08 || pit_before[index + 1] == 0x18,
+                      "Pit deep water was not ground 8 or 24");
+                check(ground == expected, "Pit water did not become the shallow ground byte");
+                ++shallow;
+            }
+        }
+        check(shallow == 73, "Pit did not convert 73 deep tiles");
+        check(deep == 0, "Map 90 still has deep water");
+        check(data.get_byte(tile_at(pit, 25, 38) + 1) == 16, "Arrival pier was rewritten");
+        check(data.get_byte(tile_at(pit, 18, 35) + 1) == 144, "Exit pad was rewritten");
+    }
 }
 
 int main()
@@ -887,6 +980,7 @@ int main()
     {
         check_executable();
         check_magyscar();
+        check_pit_water();
     }
     catch(const std::exception& error)
     {
