@@ -92,6 +92,7 @@ set(SOURCES
         "src/patches/patch_allow_using_consumables_while_full.hpp"
         "src/patches/patch_remove_useless_cephas.hpp"
         "src/patches/patch_remove_cutscenes.hpp"
+        "src/patches/patch_softlock_entrances.hpp"
         "src/patches/patch_set_king_snow_death_count.hpp"
         "src/patches/patch_remove_items_fanfare.hpp"
         "src/patches/patch_fix_wrong_map_transitions.hpp"
@@ -162,3 +163,4 @@ add_executable(progressive_logic_test tests/progressive_logic_test.cpp ${SOURCES
 add_executable(shop_throw_test tests/shop_throw_test.cpp ${SOURCES})
 add_executable(shop_capacity_test tests/shop_capacity_test.cpp ${SOURCES})
 add_executable(shoulder_equipment_option_test tests/shoulder_equipment_option_test.cpp ${SOURCES})
+add_executable(softlock_entrance_test tests/softlock_entrance_test.cpp ${SOURCES})
