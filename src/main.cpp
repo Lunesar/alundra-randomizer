@@ -153,7 +153,7 @@ namespace
             << "  --preset=NAME          Preset in ./presets/ (prompted; Enter selects default).\n"
             << "  --permalink[=CODE]     Rebuild a seed. Prompts when CODE is omitted.\n"
             << "  --gameplay-shoulder-equipment=on|off\n"
-            << "                         Force shoulder-button equipment swapping for this patch.\n"
+            << "                         Override the permalink or preset for this patch.\n"
             << "  --seedcount=N          How many seeds to generate (default: 1).\n"
             << "  --only-logic           Write the log only. No disc image or input ROM.\n"
             << "  --graph                Write ./logic.dot.\n"

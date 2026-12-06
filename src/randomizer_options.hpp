@@ -59,8 +59,8 @@ private:
     uint8_t _casino_win_count_for_last_reward = 4;
 
     /// During gameplay, L1/R1 cycle the equipped item and L2/R2 cycle the equipped weapon.
-    /// A permalink does not store this. It stays on unless the player passes
-    /// --gameplay-shoulder-equipment=off at patch time.
+    /// A 1.4.0 permalink stores this bit. --gameplay-shoulder-equipment=on|off
+    /// still overrides it at patch time.
     bool _gameplay_shoulder_equipment = true;
 
     // ------------- Randomization settings -------------

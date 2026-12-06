@@ -368,6 +368,7 @@ std::string RandomizerOptions::permalink() const
     bitpack.pack(_skip_last_dungeon);
     bitpack.pack(_split_boots_effects);
     bitpack.pack(_progressive_items);
+    bitpack.pack(_gameplay_shoulder_equipment);
 
     bitpack.pack(_king_snow_death_count);
     bitpack.pack(_crest_count);
@@ -406,6 +407,7 @@ void RandomizerOptions::parse_permalink(std::string permalink)
     _skip_last_dungeon = bitpack.unpack<bool>();
     _split_boots_effects = bitpack.unpack<bool>();
     _progressive_items = bitpack.unpack<bool>();
+    _gameplay_shoulder_equipment = bitpack.unpack<bool>();
 
     _king_snow_death_count = bitpack.unpack<uint8_t>();
     _crest_count = bitpack.unpack<uint8_t>();
