@@ -98,8 +98,12 @@ private:
         "\\CIt's dangerous to go alone!\\NTake Merman Boots and Bombs.",
         "\\CIt's dangerous to go alone!\\NTake the Sand Cape.",
         "\\CIt's dangerous to go alone!\\NTake Spring Beans.",
+        "\\CIt's dangerous to go alone!\\NTake the Fire Wand.",
     };
     static constexpr size_t MESSAGE_COUNT = sizeof(MESSAGES) / sizeof(MESSAGES[0]);
+    static constexpr uint8_t FIRE_WAND_TEXT = 4;
+    static_assert(FIRE_WAND_TEXT < 0x80);
+    static_assert(FIRE_WAND_TEXT + 1 == MESSAGE_COUNT);
 
     struct Gate
     {
@@ -120,6 +124,8 @@ private:
         { MAP_OVERWORLD_E3, MAP_402, 2, 1, { ITEM_SAND_CAPE, 0, 0, 0 } },
         // Power Glove and Fire Wand already block the other ways into the cave.
         { MAP_OVERWORLD_A3, MAP_380, 3, 1, { ITEM_SPRING_BEAN, 0, 0, 0 } },
+        // The garden opens into this hall. The other doors into the boss room stay open.
+        { MAP_337, MAP_347, FIRE_WAND_TEXT, 1, { ITEM_FIRE_WAND, 0, 0, 0 } },
     };
     static constexpr size_t GATE_COUNT = sizeof(GATES) / sizeof(GATES[0]);
 
@@ -531,6 +537,8 @@ private:
         PortalImage image;
         image.gates = build_gate_table();
         image.strings = build_string_table();
+        if((image.strings.size() % 4) != 0)
+            throw RandomizerException("Softlock warning strings are not word-aligned.");
 
         MipsCode probe;
         image.tick_offset = build_code(probe, 0x80000000, 0x80000020, 0x80000040);

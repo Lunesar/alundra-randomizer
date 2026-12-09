@@ -43,6 +43,7 @@ namespace
     constexpr uint32_t STACK = 0x80100000;
     constexpr uint32_t PORTAL = 0x80200000;
     constexpr uint32_t PORTAL_B = 0x80200100;
+    constexpr int FIRE_TEXT = 4;
     constexpr const char* DATAS_PATH = "/home/lunesar/aicode/alundra-dump/DATA/DATAS.BIN";
 
     constexpr const char* MESSAGES[] = {
@@ -50,6 +51,7 @@ namespace
         "\\CIt's dangerous to go alone!\\NTake Merman Boots and Bombs.",
         "\\CIt's dangerous to go alone!\\NTake the Sand Cape.",
         "\\CIt's dangerous to go alone!\\NTake Spring Beans.",
+        "\\CIt's dangerous to go alone!\\NTake the Fire Wand.",
     };
 
     enum class Stop
@@ -525,6 +527,7 @@ namespace
         push_gate(expect, MAP_NAVAS_CABIN, 431, 1, 2, ITEM_MERMAN_BOOTS, ITEM_BOMB);
         push_gate(expect, MAP_OVERWORLD_E3, MAP_402, 2, 1, ITEM_SAND_CAPE, 0);
         push_gate(expect, MAP_OVERWORLD_A3, MAP_380, 3, 1, ITEM_SPRING_BEAN, 0);
+        push_gate(expect, MAP_337, MAP_347, FIRE_TEXT, 1, ITEM_FIRE_WAND, 0);
         std::vector<uint8_t> got(expect.size());
         for(size_t index = 0; index < expect.size(); ++index)
             got[index] = exe.get_byte(row + static_cast<uint32_t>(index));
@@ -546,13 +549,15 @@ namespace
 
     void check_warning_lines(const BinaryFile& exe, uint32_t load, uint32_t table)
     {
-        for(size_t index = 0; index < 4; ++index)
+        const auto count = sizeof(MESSAGES) / sizeof(MESSAGES[0]);
+        for(size_t index = 0; index < count; ++index)
         {
             const uint16_t offset = exe.get_word_le(file_offset(table, load) + static_cast<uint32_t>(index * 2));
             const std::string text = read_warning(exe, load, table + offset);
             check(text == MESSAGES[index], std::string("Warning ") + std::to_string(index) + " is " + text);
         }
-        check(exe.get_word_le(file_offset(table, load) + 8) == 0xFFFF, "Warning string table has no terminator");
+        check(exe.get_word_le(file_offset(table, load) + static_cast<uint32_t>(count * 2)) == 0xFFFF,
+              "Warning string table has no terminator");
     }
 
     void check_image(const BinaryFile& exe, uint32_t load, uint32_t& latch, uint32_t& hook, uint32_t& tick)
@@ -710,6 +715,17 @@ namespace
             { { ITEM_MERMAN_BOOTS, 1 }, { ITEM_BOMB, 1 } }, { ITEM_MERMAN_BOOTS, ITEM_BOMB }));
         scenes.push_back(door("cavern portal into the lair stays open",
                               MAP_REPTILE_LAIR_85, MAP_REPTILE_LAIR_80));
+        scenes.push_back(blocked_door(
+            "boss hall without the wand", MAP_337, MAP_347, FIRE_TEXT, {}, { ITEM_FIRE_WAND }));
+        scenes.push_back(ready_door(
+            "boss hall with the wand", MAP_337, MAP_347,
+            { { ITEM_FIRE_WAND, 1 } }, { ITEM_FIRE_WAND }));
+        scenes.push_back(door("garden door into the hall stays open", MAP_434, MAP_337));
+        scenes.push_back(door("hall door back to the garden stays open", MAP_337, MAP_434));
+        scenes.push_back(door("boss room door back to the hall stays open", MAP_347, MAP_337));
+        scenes.push_back(door("map 341 doors into the boss room stay open", MAP_341, MAP_347));
+        scenes.push_back(door("map 343 door into the boss room stays open", MAP_343, MAP_347));
+        scenes.push_back(door("map 348 door into the boss room stays open", MAP_348, MAP_347));
     }
 
     Scene tick_scene(const char* name, int32_t x, int32_t y, bool clear_latch)
