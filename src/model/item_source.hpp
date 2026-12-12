@@ -81,6 +81,9 @@ private:
     /// The patcher does not read it.
     std::optional<uint16_t> _event_code;
 
+    /// A one-time unique shelf that exists only while Shop Sanity is on.
+    bool _shopsanity = false;
+
 public:
     ItemSource() = default;
     virtual ~ItemSource() = default;
@@ -138,6 +141,9 @@ public:
 
     [[nodiscard]] std::optional<uint16_t> event_code() const { return _event_code; }
     void event_code(uint16_t code) { _event_code = code; }
+
+    [[nodiscard]] bool shopsanity() const { return _shopsanity; }
+    void shopsanity(bool value) { _shopsanity = value; }
 
     [[nodiscard]] int fill_priority() const;
 

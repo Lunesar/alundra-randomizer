@@ -80,6 +80,7 @@ public:
     MipsCode& lw(const MipsRegister& reg_to, const MipsRegister& reg_from, uint16_t offset_from = 0, bool add_load_delay_nop = true);
     MipsCode& lh(const MipsRegister& reg_to, const MipsRegister& reg_from, uint16_t offset_from = 0, bool add_load_delay_nop = true);
     MipsCode& lb(const MipsRegister& reg_to, const MipsRegister& reg_from, uint16_t offset_from = 0, bool add_load_delay_nop = true);
+    MipsCode& lbu(const MipsRegister& reg_to, const MipsRegister& reg_from, uint16_t offset_from = 0, bool add_load_delay_nop = true);
 
     // ----- PSEUDO INSTRUCTIONS -----
     MipsCode& set_(const MipsRegister& reg_to, uint32_t value);

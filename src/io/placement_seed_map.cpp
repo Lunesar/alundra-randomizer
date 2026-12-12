@@ -627,7 +627,8 @@ void placement_seed_map::apply(RandomizerWorld& world, const GameData& game_data
 
         if(placement.remote)
         {
-            if(placement.remote_item.price.has_value() && found->second->price_addresses().empty())
+            if(placement.remote_item.price.has_value() && found->second->price_addresses().empty()
+               && !found->second->shopsanity())
             {
                 throw RandomizerException("Location " + std::to_string(location_id) + " ("
                                           + found->second->name() + ") has a shop price and is not a shop.");

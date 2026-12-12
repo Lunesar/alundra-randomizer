@@ -5,8 +5,10 @@
 #include "../game/room_strings.hpp"
 #include "../constants/map_codes.hpp"
 #include "../model/item_source.hpp"
+#include "../model/randomizer_world.hpp"
 #include "../tools/stringtools.hpp"
 #include "../tools/textbox_formatter.hpp"
+#include <stdexcept>
 
 class PatchApplyShopsText : public GamePatch
 {
@@ -28,12 +30,30 @@ private:
         return std::to_string(data.get_word_le(source->price_addresses().front()));
     }
 
+    static ItemSource* shop_text_source(const RandomizerWorld& world,
+                                        const std::string& unique_name,
+                                        const std::string& restock_name)
+    {
+        try
+        {
+            return world.item_source(unique_name);
+        }
+        catch(const std::out_of_range&)
+        {
+            return world.item_source(restock_name);
+        }
+    }
+
     static void apply_lurvy_shop_text(BinaryFile& data, const RandomizerWorld& world)
     {
-        ItemSource* lurvy_1 = world.item_source("Lurvy's Shop: Item #1 (Herbs)");
-        ItemSource* lurvy_2 = world.item_source("Lurvy's Shop: Item #2 (Strength Tonic)");
-        ItemSource* lurvy_3 = world.item_source("Lurvy's Shop: Item #3 (Strength Elixyr)");
-        ItemSource* lurvy_4 = world.item_source("Lurvy's Shop: Item #4 (Magic Elixyr)");
+        ItemSource* lurvy_1 = shop_text_source(world, "Lurvy's Shop: Item #1 unique",
+                                               "Lurvy's Shop: Item #1 (Herbs)");
+        ItemSource* lurvy_2 = shop_text_source(world, "Lurvy's Shop: Item #2 unique",
+                                               "Lurvy's Shop: Item #2 (Strength Tonic)");
+        ItemSource* lurvy_3 = shop_text_source(world, "Lurvy's Shop: Item #3 unique",
+                                               "Lurvy's Shop: Item #3 (Strength Elixyr)");
+        ItemSource* lurvy_4 = shop_text_source(world, "Lurvy's Shop: Item #4 unique",
+                                               "Lurvy's Shop: Item #4 (Magic Elixyr)");
         ItemSource* lurvy_5_1 = world.item_source("Lurvy's Shop: Item #5 (Leather Armor)");
         ItemSource* lurvy_5_2 = world.item_source("Lurvy's Shop: Item #5 replacement when bought once (Life Vessel)");
         ItemSource* lurvy_5_3 = world.item_source("Lurvy's Shop: Item #5 replacement when bought twice (Wonder Essence)");
@@ -76,9 +96,12 @@ private:
 
     static void apply_naomi_shop_text(BinaryFile& data, const RandomizerWorld& world)
     {
-        ItemSource* naomi_1 = world.item_source("Naomi's Shop: Item #1 (Herbs)");
-        ItemSource* naomi_2 = world.item_source("Naomi's Shop: Item #2 (Strength Tonic)");
-        ItemSource* naomi_3 = world.item_source("Naomi's Shop: Item #3 (Magic Elixyr)");
+        ItemSource* naomi_1 = shop_text_source(world, "Naomi's Shop: Item #1 unique",
+                                               "Naomi's Shop: Item #1 (Herbs)");
+        ItemSource* naomi_2 = shop_text_source(world, "Naomi's Shop: Item #2 unique",
+                                               "Naomi's Shop: Item #2 (Strength Tonic)");
+        ItemSource* naomi_3 = shop_text_source(world, "Naomi's Shop: Item #3 unique",
+                                               "Naomi's Shop: Item #3 (Magic Elixyr)");
         ItemSource* naomi_4 = world.item_source("Naomi's Shop: Item #4 (Life Vessel)");
 
         RoomStrings strings(MAP_258, data);

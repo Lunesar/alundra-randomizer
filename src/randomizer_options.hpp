@@ -63,6 +63,12 @@ private:
     /// still overrides it at patch time.
     bool _gameplay_shoulder_equipment = true;
 
+    /// One-time unique purchases in front of restocking shelves at Naomi's and Lurvy's.
+    /// Off leaves those shelves restocking from the first visit. A 1.4.1 permalink
+    /// stores this bit after the 1.4.0 fields. A 1.4.0 permalink has no such bit.
+    /// FIXME(1.5.0): pack and unpack this with the other game-setting bools.
+    bool _shopsanity = false;
+
     // ------------- Randomization settings -------------
 
     /// The random number generator's seed, determining all of the randomization. Generating two seeds
@@ -126,6 +132,7 @@ public:
     [[nodiscard]] uint8_t casino_win_count_for_last_reward() const { return _casino_win_count_for_last_reward; }
     [[nodiscard]] bool gameplay_shoulder_equipment() const { return _gameplay_shoulder_equipment; }
     void apply_gameplay_shoulder_equipment_override(const ArgumentDictionary& args);
+    [[nodiscard]] bool shopsanity() const { return _shopsanity; }
 
     [[nodiscard]] const std::map<uint16_t, uint8_t>& fixed_item_sources() const { return _fixed_item_sources; }
     [[nodiscard]] const std::vector<uint16_t>& item_sources_without_progression() const { return _item_sources_without_progression; }

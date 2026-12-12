@@ -76,6 +76,8 @@ Json ItemSource::to_json() const
         json["forbidPreciousItems"] = _forbid_precious_items;
     if(_event_code)
         json["eventCode"] = *_event_code;
+    if(_shopsanity)
+        json["shopsanity"] = true;
 
     return json;
 }
@@ -108,6 +110,8 @@ ItemSource* ItemSource::from_json(const Json& json, const GameData& game_data, c
             source->forbid_precious_items(value);
         else if(key == "eventCode")
             source->event_code(value);
+        else if(key == "shopsanity")
+            source->shopsanity(value);
         else
             throw RandomizerException("Unknown key '" + key + "' in ItemSource JSON");
     }

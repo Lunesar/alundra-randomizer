@@ -37,7 +37,11 @@
         // During gameplay, L1/R1 cycle the equipped item and L2/R2 cycle the equipped weapon
         // along the pause-menu grid. Start still opens the pause menu. While paused, L1/R1
         // still switch the two status screens.
-        "gameplayShoulderEquipment": true
+        "gameplayShoulderEquipment": true,
+
+        // One-time unique purchases in front of restocking shelves at Naomi's
+        // and Lurvy's. Off leaves those shelves restocking from the first visit.
+        "shopSanity": false
     },
 
     "randomizerSettings": {

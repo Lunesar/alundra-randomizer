@@ -122,6 +122,20 @@ MipsCode& MipsCode::lb(const MipsRegister& reg_to, const MipsRegister& reg_from,
     return *this;
 }
 
+MipsCode& MipsCode::lbu(const MipsRegister& reg_to, const MipsRegister& reg_from, uint16_t offset_from, bool add_load_delay_nop)
+{
+    // 1001 00ss ssst tttt iiii iiii iiii iiii
+    uint32_t opcode = 0x90000000;
+    opcode |= reg_from.code() << 21;
+    opcode |= reg_to.code() << 16;
+    opcode |= offset_from;
+
+    this->add_long_le(opcode);
+    if(add_load_delay_nop)
+        this->nop();
+    return *this;
+}
+
 MipsCode& MipsCode::j(uint32_t addr, bool add_load_delay_nop)
 {
     // 0000 10ii iiii iiii iiii iiii iiii iiii

@@ -166,6 +166,24 @@ void RandomizerWorld::init_hint_sources()
 
 void RandomizerWorld::apply_options(const RandomizerOptions& options, const GameData& game_data)
 {
+    if(!options.shopsanity())
+    {
+        std::vector<ItemSource*> kept;
+        kept.reserve(_item_sources.size());
+        for(ItemSource* source : _item_sources)
+        {
+            if(!source->shopsanity())
+            {
+                kept.emplace_back(source);
+                continue;
+            }
+            if(source->node())
+                source->node()->remove_item_source(source);
+            delete source;
+        }
+        _item_sources = std::move(kept);
+    }
+
     // Apply item sources which contents were set inside the preset configuration
     for(auto& [source_id, item_id] : options.fixed_item_sources())
         _item_sources[source_id]->item(game_data.item(item_id));

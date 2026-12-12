@@ -9,6 +9,7 @@
 #include "patch_fairy_pond.hpp"
 #include "patch_tarn_manor.hpp"
 #include "patch_apply_item_sources.hpp"
+#include "patch_shopsanity.hpp"
 #include "patch_original_game_balance.hpp"
 #include "patch_neutralize_map_variant_changes.hpp"
 #include "patch_neutralize_flags.hpp"
@@ -57,6 +58,8 @@ void apply_randomizer_patches(BinaryFile& data, PsxExeFile& exe,
     patches.emplace_back(std::make_unique<PatchFairyPond>());
     patches.emplace_back(std::make_unique<PatchTarnManor>());
     patches.emplace_back(std::make_unique<PatchApplyItemSources>());
+    if(options.shopsanity())
+        patches.emplace_back(std::make_unique<PatchShopSanity>(true));
     patches.emplace_back(std::make_unique<PatchNeutralizeMapVariantChanges>());
     patches.emplace_back(std::make_unique<PatchNeutralizeFlags>());
     patches.emplace_back(std::make_unique<PatchChangeFlagChecks>());

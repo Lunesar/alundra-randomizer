@@ -137,6 +137,7 @@ Json RandomizerOptions::to_json(const GameData& game_data, const RandomizerWorld
     json["gameSettings"]["startingGold"] = _starting_gold;
     json["gameSettings"]["casinoWinCountForLastReward"] = _casino_win_count_for_last_reward;
     json["gameSettings"]["gameplayShoulderEquipment"] = _gameplay_shoulder_equipment;
+    json["gameSettings"]["shopSanity"] = _shopsanity;
 
     // Randomizer settings
     json["randomizerSettings"]["allowSpoilerLog"] = _allow_spoiler_log;
@@ -208,6 +209,8 @@ void RandomizerOptions::apply_game_settings_json(const Json& json)
             _casino_win_count_for_last_reward = value;
         else if(key == "gameplayShoulderEquipment")
             _gameplay_shoulder_equipment = value;
+        else if(key == "shopSanity")
+            _shopsanity = value;
         else
             throw RandomizerException("Unknown key '" + key + "' in preset game settings JSON");
     }
@@ -369,6 +372,7 @@ std::string RandomizerOptions::permalink() const
     bitpack.pack(_split_boots_effects);
     bitpack.pack(_progressive_items);
     bitpack.pack(_gameplay_shoulder_equipment);
+    // FIXME(1.5.0): pack _shopsanity here with the other game-setting bools.
 
     bitpack.pack(_king_snow_death_count);
     bitpack.pack(_crest_count);
@@ -381,6 +385,8 @@ std::string RandomizerOptions::permalink() const
     bitpack.pack_map(_fixed_item_sources);
     bitpack.pack_vector(_item_sources_without_progression);
     bitpack.pack_vector(_starting_inventory);
+    // FIXME(1.5.0): stop packing _shopsanity as a trailing 1.4.1-only bit.
+    bitpack.pack(_shopsanity);
 
     return "a" + base64_encode(bitpack.bytes()) + "/";
 }
@@ -408,6 +414,7 @@ void RandomizerOptions::parse_permalink(std::string permalink)
     _split_boots_effects = bitpack.unpack<bool>();
     _progressive_items = bitpack.unpack<bool>();
     _gameplay_shoulder_equipment = bitpack.unpack<bool>();
+    // FIXME(1.5.0): unpack _shopsanity here with the other game-setting bools.
 
     _king_snow_death_count = bitpack.unpack<uint8_t>();
     _crest_count = bitpack.unpack<uint8_t>();
@@ -420,4 +427,9 @@ void RandomizerOptions::parse_permalink(std::string permalink)
     _fixed_item_sources = bitpack.unpack_map<uint16_t, uint8_t>();
     _item_sources_without_progression = bitpack.unpack_vector<uint16_t>();
     _starting_inventory = bitpack.unpack_vector<uint8_t>();
+    // FIXME(1.5.0): unpack _shopsanity unconditionally with the other bools and
+    // delete this leftover-bit path.
+    _shopsanity = false;
+    if(bitpack.has_remaining_bits())
+        _shopsanity = bitpack.unpack<bool>();
 }

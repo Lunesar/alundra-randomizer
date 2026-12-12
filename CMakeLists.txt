@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.21)
 
-project(alundra-randomizer VERSION 1.4.0 LANGUAGES CXX)
+project(alundra-randomizer VERSION 1.4.1 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -85,6 +85,7 @@ set(SOURCES
         "src/patches/patch_fix_map_inconsistencies.hpp"
         "src/patches/patch_fairy_pond.hpp"
         "src/patches/patch_tarn_manor.hpp"
+        "src/patches/patch_shopsanity.hpp"
         "src/patches/patch_original_game_balance.hpp"
         "src/patches/patch_neutralize_map_variant_changes.hpp"
         "src/patches/patch_neutralize_flags.hpp"
@@ -164,4 +165,5 @@ add_executable(progressive_logic_test tests/progressive_logic_test.cpp ${SOURCES
 add_executable(shop_throw_test tests/shop_throw_test.cpp ${SOURCES})
 add_executable(shop_capacity_test tests/shop_capacity_test.cpp ${SOURCES})
 add_executable(shoulder_equipment_option_test tests/shoulder_equipment_option_test.cpp ${SOURCES})
+add_executable(shopsanity_option_test tests/shopsanity_option_test.cpp ${SOURCES})
 add_executable(softlock_entrance_test tests/softlock_entrance_test.cpp ${SOURCES})

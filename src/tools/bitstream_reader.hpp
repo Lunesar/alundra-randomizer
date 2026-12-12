@@ -10,17 +10,32 @@
 class BitstreamReader {
 private:
     const uint8_t* _data;
+    const uint8_t* _end = nullptr;
     int8_t _bit_position = 7;
     size_t _size = 0;
 
 public:
-    explicit BitstreamReader(const std::vector<uint8_t>& data) : _data(&(data[0]))
+    explicit BitstreamReader(const std::vector<uint8_t>& data)
+        : _data(data.data()), _end(data.data() + data.size())
     {}
 
     explicit BitstreamReader(const uint8_t* data) : _data(data)
     {}
 
     [[nodiscard]] size_t size() const { return _size; }
+
+    /// True when another packed field can be read without walking off the buffer.
+    /// Unused bits in the last byte count, so a 1.4.0 permalink that ended
+    /// mid-byte still reports leftover bits (those padding bits are zero).
+    /// FIXME(1.5.0): remove if the trailing shopSanity permalink bit is gone.
+    [[nodiscard]] bool has_remaining_bits() const
+    {
+        if(_end == nullptr)
+            return true;
+        if(_bit_position >= 0)
+            return _data < _end;
+        return (_data + 1) < _end;
+    }
 
     bool next_bit()
     {

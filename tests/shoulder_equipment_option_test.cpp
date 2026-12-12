@@ -73,6 +73,35 @@ void test_omitted_flag_keeps_the_loaded_value(const GameData& game_data, const R
     expect(preset_on.gameplay_shoulder_equipment(), "Omitting the setting did not stay on");
 }
 
+void test_shopsanity_permalink_roundtrips(const GameData& game_data, const RandomizerWorld& world)
+{
+    Json on_json = {
+        { "gameSettings", { { "shopSanity", true } } },
+        { "randomizerSettings", {
+            { "startingInventory", { "Dagger", "Cloth Armor", "Short Boots" } }
+        }}
+    };
+    RandomizerOptions authored_on = options_from(on_json, game_data, world);
+    expect(authored_on.shopsanity(), "A preset set shopSanity on was read as off");
+
+    Json permalink_on = { { "permalink", authored_on.permalink() } };
+    RandomizerOptions from_on = options_from(permalink_on, game_data, world);
+    expect(from_on.shopsanity(), "Unpacking a permalink did not restore shopSanity on");
+
+    Json off_json = {
+        { "gameSettings", { { "shopSanity", false } } },
+        { "randomizerSettings", {
+            { "startingInventory", { "Dagger", "Cloth Armor", "Short Boots" } }
+        }}
+    };
+    RandomizerOptions authored_off = options_from(off_json, game_data, world);
+    expect(!authored_off.shopsanity(), "A preset set shopSanity off was read as on");
+
+    Json permalink_off = { { "permalink", authored_off.permalink() } };
+    RandomizerOptions from_off = options_from(permalink_off, game_data, world);
+    expect(!from_off.shopsanity(), "Unpacking a permalink did not restore shopSanity off");
+}
+
 void test_bad_flag_is_rejected(const GameData& game_data, const RandomizerWorld& world)
 {
     RandomizerOptions options = options_from(inventory_json(false, true), game_data, world);
@@ -100,6 +129,7 @@ int main()
         test_permalink_keeps_the_choice_and_the_flag_overrides_it(game_data, world);
         test_omitted_flag_keeps_the_loaded_value(game_data, world);
         test_bad_flag_is_rejected(game_data, world);
+        test_shopsanity_permalink_roundtrips(game_data, world);
     }
     catch(const std::exception& error)
     {

@@ -3,6 +3,17 @@
 #include "../tools/flag.hpp"
 
 constexpr Flag FLAG_HUD_ALLOWED = Flag(0xD403, 6);
+
+// Shop Sanity unique purchases. Spare codes next to Naomi's Item #4 (0x02C4)
+// and in the 0x0448 block. New game leaves them clear. PatchShopSanity
+// writes FlagOn after the unique sale.
+constexpr Flag FLAG_NAOMI_SHOP_1_UNIQUE = Flag(0xD38C, 1); // 0x02C1
+constexpr Flag FLAG_NAOMI_SHOP_2_UNIQUE = Flag(0xD38C, 2); // 0x02C2
+constexpr Flag FLAG_NAOMI_SHOP_3_UNIQUE = Flag(0xD38C, 3); // 0x02C3
+constexpr Flag FLAG_LURVY_SHOP_1_UNIQUE = Flag(0xD3BD, 0); // 0x0448
+constexpr Flag FLAG_LURVY_SHOP_2_UNIQUE = Flag(0xD3BD, 1); // 0x0449
+constexpr Flag FLAG_LURVY_SHOP_3_UNIQUE = Flag(0xD3BD, 2); // 0x044A
+constexpr Flag FLAG_LURVY_SHOP_4_UNIQUE = Flag(0xD3BD, 3); // 0x044B
 constexpr Flag FLAG_SEPTIMUS_WAKE_UP_TALKING_ABOUT_RONAN = Flag(0xD358, 0);
 
 constexpr Flag FLAG_SYBILL_HOLY_SWORD_VISION_1 = Flag(0xD3F3, 6);
