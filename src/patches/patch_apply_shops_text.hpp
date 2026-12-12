@@ -156,6 +156,9 @@ private:
         data.set_bytes(0x56BFCC7, { 0x02, 0x09, 0x00 });
         // Remove Alundra walking right inside the shop
         data.set_bytes(0x56BFCD0, { 0x02, 0x04, 0x00 });
+
+        // Wait 0 instead of 30 frames
+        data.set_bytes(0x56BFCDA, { 0x37, 0x00 });
     }
 };
 
