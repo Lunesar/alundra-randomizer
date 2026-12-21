@@ -163,15 +163,23 @@ set(SOURCES
         "src/world_solver.cpp"
         )
 
-add_executable(alundra-randomizer src/main.cpp ${SOURCES})
+add_library(randomizer STATIC ${SOURCES})
 
-add_executable(placement_remote_test tests/placement_remote_test.cpp ${SOURCES})
+add_executable(alundra-randomizer src/main.cpp)
+target_link_libraries(alundra-randomizer PRIVATE randomizer)
+
+add_executable(placement_remote_test tests/placement_remote_test.cpp)
+target_link_libraries(placement_remote_test PRIVATE randomizer)
 target_compile_definitions(placement_remote_test PRIVATE
         "PLACEMENT_MULTIWORLD_FORMAT_FIXTURE=\"${CMAKE_SOURCE_DIR}/tests/fixtures/placement_multiworld_format.json\"")
 
-add_executable(progressive_logic_test tests/progressive_logic_test.cpp ${SOURCES})
-add_executable(shop_throw_test tests/shop_throw_test.cpp ${SOURCES})
-add_executable(shop_capacity_test tests/shop_capacity_test.cpp ${SOURCES})
-add_executable(shoulder_equipment_option_test tests/shoulder_equipment_option_test.cpp ${SOURCES})
-add_executable(shopsanity_option_test tests/shopsanity_option_test.cpp ${SOURCES})
-add_executable(softlock_entrance_test tests/softlock_entrance_test.cpp ${SOURCES})
+foreach(test IN ITEMS
+        progressive_logic_test
+        shop_throw_test
+        shop_capacity_test
+        shoulder_equipment_option_test
+        shopsanity_option_test
+        softlock_entrance_test)
+    add_executable(${test} tests/${test}.cpp)
+    target_link_libraries(${test} PRIVATE randomizer)
+endforeach()

@@ -8,7 +8,6 @@
 #include <sstream>
 #include <string>
 #include <vector>
-#include "json.hpp"
 
 namespace stringtools
 {

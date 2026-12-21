@@ -7,6 +7,7 @@
 #include "../constants/flags.hpp"
 #include "../randomizer_options.hpp"
 #include "../tools/exception.hpp"
+#include "../tools/json.hpp"
 #include "data/item.json.hxx"
 #include "../tools/vectools.hpp"
 

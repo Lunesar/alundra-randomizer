@@ -1,7 +1,6 @@
 #pragma once
 
 #include "../constants/item_codes.hpp"
-#include "../tools/json.hpp"
 #include "../tools/flag.hpp"
 #include "item.hpp"
 
