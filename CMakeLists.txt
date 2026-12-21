@@ -116,6 +116,7 @@ set(SOURCES
         "src/patches/patch_adapt_blue_chest.hpp"
         "src/patches/patch_set_casino_win_count.hpp"
         "src/patches/patch_gameplay_shoulder_equipment.hpp"
+        "src/patches/patch_gameplay_shoulder_equipment.cpp"
 
         "src/patches/game_patch.hpp"
         "src/patches/patches.hpp"
