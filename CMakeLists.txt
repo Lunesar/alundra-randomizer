@@ -87,6 +87,7 @@ set(SOURCES
         "src/patches/patch_fairy_pond.cpp"
         "src/patches/patch_tarn_manor.hpp"
         "src/patches/patch_shopsanity.hpp"
+        "src/patches/patch_shopsanity.cpp"
         "src/patches/patch_original_game_balance.hpp"
         "src/patches/patch_neutralize_map_variant_changes.hpp"
         "src/patches/patch_neutralize_flags.hpp"
