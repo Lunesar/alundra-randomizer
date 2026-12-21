@@ -1,4 +1,5 @@
 #include <cstdint>
+#include <cstring>
 #include <filesystem>
 #include <iostream>
 #include <map>
@@ -13,6 +14,7 @@
 #include "../src/game/game_data.hpp"
 #include "../src/game/room_strings.hpp"
 #include "../src/model/randomizer_world.hpp"
+#include "../src/patches/patch_a3_behind_merman_warp.hpp"
 #include "../src/patches/patch_magyscar_pit.hpp"
 #include "../src/patches/patch_remove_cutscenes.hpp"
 #include "../src/patches/patch_softlock_entrances.hpp"
@@ -988,6 +990,256 @@ namespace
         check(data.get_byte(tile_at(pit, 25, 38) + 1) == 16, "Arrival pier was rewritten");
         check(data.get_byte(tile_at(pit, 18, 35) + 1) == 144, "Exit pad was rewritten");
     }
+
+    uint32_t read_le(const std::vector<uint8_t>& bytes, uint32_t address)
+    {
+        return static_cast<uint32_t>(bytes[address])
+            | (static_cast<uint32_t>(bytes[address + 1]) << 8)
+            | (static_cast<uint32_t>(bytes[address + 2]) << 16)
+            | (static_cast<uint32_t>(bytes[address + 3]) << 24);
+    }
+
+    // The pocket escape adds one sign and a dialog that asks whether to
+    // return to Inoa. The line ends with the retail "\999\Y" page flag. Yes
+    // is a ChangeMap. No returns control in the yard. The answer is handled
+    // in the same resumed pass as the menu, so there is no WaitDialog between
+    // them. No tile, portal, or map-load script changes. The tilesheet stays
+    // retail. Item bytes, map 4, and every unmoved pointer stay as they were.
+    void check_a3_warp()
+    {
+        constexpr uint32_t ROOM = 0x15A800;
+        constexpr uint32_t MAP_END = 0x19C000;
+        constexpr uint32_t SI = 0x185F70;
+        constexpr uint32_t ENTITY_END = 0x1867AC;
+        constexpr uint32_t EVENTS = 0x1867D4;
+        constexpr uint32_t SCRIPT = 0x18AA18;
+        constexpr uint32_t SHEET = 0x18AA34;
+        constexpr uint32_t STRINGS = ROOM + 0x40E9C + 48;
+        constexpr uint32_t BODY_SHIFT = 20;
+        constexpr uint32_t TAIL_SHIFT = 48;
+        constexpr uint32_t PORTAL = 0x15ACCC;
+
+        if(!std::filesystem::exists(DATAS_PATH))
+        {
+            std::cout << "DATAS.BIN missing; skipped the A3 escape warp check" << std::endl;
+            return;
+        }
+
+        const GameData game_data;
+        RandomizerWorld world(game_data);
+        BinaryFile data(DATAS_PATH);
+        const std::vector<uint8_t> before(data.begin(), data.end());
+        const Json strings_before = RoomStrings(MAP_OVERWORLD_A3, data).to_json();
+        const Collision map = collision_of(data, MAP_OVERWORLD_A3);
+        const uint32_t old_floor = tile_at(map, 11, 41);
+        const uint32_t retail_crystal = tile_at(map, 26, 49);
+        uint32_t yard[5][5];
+        for(int dy = -2; dy <= 2; ++dy)
+            for(int dx = -2; dx <= 2; ++dx)
+                yard[dy + 2][dx + 2] = tile_at(map, 18 + dx, 23 + dy);
+        const int dock_x[] = { 24, 25, 24, 25 };
+        const int dock_y[] = { 19, 19, 20, 20 };
+        uint32_t dock_tiles[4];
+        for(int piece = 0; piece < 4; ++piece)
+            dock_tiles[piece] = tile_at(map, dock_x[piece], dock_y[piece]);
+        constexpr uint32_t MEGALITH_SCRIPT = 0x1864A0;
+
+        std::vector<uint32_t> sprite_offsets;
+        std::vector<bool> moved(before.size(), false);
+        auto allow = [&](uint32_t address, uint32_t size)
+        {
+            for(uint32_t index = 0; index < size; ++index)
+                moved[address + index] = true;
+        };
+        allow(ROOM + 16, 12);
+        allow(SI + 4, 8);
+        allow(SI + 0x52E, 2);
+        for(uint32_t index = 0; index < 257; ++index)
+        {
+            const uint32_t offset = read_le(before, SI + 0x30 + index * 4);
+            if(offset == 0 || offset == 0xFFFFFFFFu)
+                continue;
+            sprite_offsets.push_back(offset);
+            allow(SI + 0x30 + index * 4, 4);
+        }
+
+        PatchA3BehindMermanWarp().alter_datas_file(data, game_data, world);
+
+        check(data.size() == before.size(), "A3 escape warp changed the file size");
+        if(std::memcmp(data.buffer_pointer() + MAP_END, before.data() + MAP_END, data.size() - MAP_END) != 0)
+        {
+            for(uint32_t address = MAP_END; address < data.size(); ++address)
+            {
+                if(data.get_byte(address) != before[address])
+                    check(false, "A3 escape warp changed a byte after map 3 at " + hex(address));
+            }
+            check(false, "A3 escape warp changed bytes after map 3");
+        }
+        for(uint32_t address = 0; address < ENTITY_END; ++address)
+        {
+            if(moved[address])
+                continue;
+            check(data.get_byte(address) == before[address],
+                  "A3 escape warp changed an unexpected byte at " + hex(address));
+        }
+
+        static constexpr uint8_t SIGN[] = {
+            0x00, 0x00, 0x33, 0x3B, 0x01, 0x40, 0xFE, 36, 36, 6,
+            0x00, 0x00, 0x00, 0x00, 0x00, 0x81, 0x00, 0x00, 0x00, 0x00
+        };
+        static constexpr uint8_t SCRIPT_BYTES[] = {
+            0x0D, 0x84, 0x01,
+            0x50, 0x04,
+            0x36, 0xE7, 0x83,
+            0x06, 0xE7, 0x83,
+            0x44,
+            0x51,
+            0x11,
+            0x04, 0x0B, 0x00,
+            0x53, 0xF1, 0x00, 20, 20, 10, 0x06, 0x4C,
+            0xFF
+        };
+        static constexpr uint8_t SENTINEL[] = {
+            0x00, 0x00, 0xFF, 0xFF, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
+        };
+        for(size_t index = 0; index < sizeof(SIGN); ++index)
+            check(data.get_byte(ENTITY_END + static_cast<uint32_t>(index)) == SIGN[index],
+                  "The sign entity is wrong");
+        for(size_t index = 0; index < 4; ++index)
+            check(data.get_byte(ENTITY_END + 20 + static_cast<uint32_t>(index)) == 0,
+                  "The entity list no longer ends");
+        for(size_t index = 0; index < 12; ++index)
+            check(data.get_byte(ENTITY_END + 24 + static_cast<uint32_t>(index)) == before[ENTITY_END + 4 + index],
+                  "The retail megalith effect moved");
+        for(size_t index = 0; index < 4; ++index)
+            check(data.get_byte(ENTITY_END + 36 + static_cast<uint32_t>(index)) == 0,
+                  "The effect list no longer ends");
+        for(size_t index = 0; index < sizeof(SCRIPT_BYTES); ++index)
+            check(data.get_byte(SCRIPT + static_cast<uint32_t>(index)) == SCRIPT_BYTES[index],
+                  "The sign script is wrong");
+        for(uint32_t address = SCRIPT + static_cast<uint32_t>(sizeof(SCRIPT_BYTES)); address < SHEET; ++address)
+            check(data.get_byte(address) == 0, "The alignment pad after the sign script is not empty");
+        check((0x30204 + TAIL_SHIFT) % 4 == 0, "Sprite sheet offset is not 4-byte aligned");
+        check((0x38408 + TAIL_SHIFT) % 4 == 0, "Scroll offset is not 4-byte aligned");
+        check((0x40E9C + TAIL_SHIFT) % 4 == 0, "String offset is not 4-byte aligned");
+        for(size_t index = 0; index < sizeof(SENTINEL); ++index)
+            check(data.get_byte(PORTAL + static_cast<uint32_t>(index)) == SENTINEL[index],
+                  "A portal was written into the empty slot");
+
+        check(sprite_offsets.size() == 3, "A3 escape warp saw an unexpected sprite table");
+        for(uint32_t index = 0; index < 257; ++index)
+        {
+            const uint32_t offset = read_le(before, SI + 0x30 + index * 4);
+            if(offset == 0 || offset == 0xFFFFFFFFu)
+                continue;
+            check(data.get_long_le(SI + 0x30 + index * 4) == offset + BODY_SHIFT,
+                  "A sprite table entry did not follow the inserted records");
+        }
+        for(uint32_t offset : sprite_offsets)
+        {
+            for(uint32_t word = 0; word < 4; ++word)
+            {
+                const uint32_t at = SI + offset + BODY_SHIFT + word * 4;
+                check(read_le(data, at) == read_le(before, SI + offset + word * 4) + BODY_SHIFT,
+                      "A sprite pointer did not follow the inserted records");
+                allow(at, 4);
+            }
+        }
+        for(uint32_t address = EVENTS; address < SCRIPT; ++address)
+        {
+            if(moved[address])
+                continue;
+            check(data.get_byte(address) == before[address - BODY_SHIFT],
+                  "A3 escape warp changed a shifted byte at " + hex(address));
+        }
+        for(uint32_t address = SHEET; address < STRINGS; ++address)
+        {
+            check(data.get_byte(address) == before[address - TAIL_SHIFT],
+                  "A3 escape warp changed a tail byte at " + hex(address));
+        }
+
+        check(data.get_byte(MEGALITH_SCRIPT) == before[MEGALITH_SCRIPT],
+              "The megalith map script changed");
+        check(data.get_byte(old_floor) == before[old_floor], "The plain floor tile changed its walk byte");
+        check(data.get_word_le(old_floor + 4) == 0x90AB, "The plain floor tile is no longer plain floor");
+        for(int index = 0; index < 8; ++index)
+            check(data.get_byte(retail_crystal + static_cast<uint32_t>(index))
+                    == before[retail_crystal + static_cast<uint32_t>(index)],
+                  "The retail megalith crystal was rewritten");
+        for(int dy = -2; dy <= 2; ++dy)
+        {
+            for(int dx = -2; dx <= 2; ++dx)
+            {
+                const uint32_t tile = yard[dy + 2][dx + 2];
+                for(int index = 0; index < 8; ++index)
+                    check(data.get_byte(tile + static_cast<uint32_t>(index))
+                            == before[tile + static_cast<uint32_t>(index)],
+                          "A yard tile was rewritten");
+            }
+        }
+        static constexpr uint16_t DOCK_IDS[] = { 0x90AC, 0x9131, 0x6048, 0x6049 };
+        for(int piece = 0; piece < 4; ++piece)
+        {
+            check(data.get_byte(dock_tiles[piece]) == before[dock_tiles[piece]],
+                  "The dock approach is no longer open");
+            check(data.get_word_le(dock_tiles[piece] + 4) == DOCK_IDS[piece],
+                  "The dock approach no longer uses its grass graphic");
+        }
+        check(data.get_long_le(SI + 4) == 0x854, "Effects no longer follow the new entity");
+        check(data.get_long_le(SI + 8) == 0x864, "Map events no longer follow the new entity");
+        check(data.get_word_le(SI + 0x52E) == 0x45AC, "The sign script was not linked");
+        check(data.get_long_le(ROOM + 16) == 0x30204 + TAIL_SHIFT, "Sprite sheet offset was not moved");
+        check(data.get_long_le(ROOM + 20) == 0x38408 + TAIL_SHIFT, "Scroll offset was not moved");
+        check(data.get_long_le(ROOM + 24) == 0x40E9C + TAIL_SHIFT, "String offset was not moved");
+
+        const Json strings_after = RoomStrings(MAP_OVERWORLD_A3, data).to_json();
+        check(strings_after.size() == strings_before.size(), "Map 3 lost a string");
+        for(size_t index = 0; index < strings_before.size(); ++index)
+        {
+            if(index == 4)
+                check(strings_after[index] == "\\B\\HReleaser, do you wish to return to\\N\\HInoa?\\999\\Y",
+                      "The sign does not ask about returning to Inoa");
+            else
+                check(strings_after[index] == strings_before[index], "An unrelated map 3 string changed");
+        }
+
+        static constexpr uint32_t ITEMS[] = {
+            0x186642, 0x1866CE, 0x1866E2, 0x18670A, 0x186732, 0x186782, 0x186796, 0x1867AA
+        };
+        for(uint32_t address : ITEMS)
+        {
+            const uint16_t expected = static_cast<uint16_t>(before[address]
+                | (static_cast<uint16_t>(before[address + 1]) << 8));
+            check(data.get_word_le(address) == expected,
+                  "An item source moved at " + hex(address));
+        }
+    }
+
+    // The planted image in check_executable does not contain this jal. This
+    // loads the retail executable in memory and checks the one replaced call.
+    void check_a3_sign_resume()
+    {
+        constexpr const char* EXE_PATH = "/home/lunesar/aicode/alundra-dump/ALUN_CD.EXE";
+        constexpr uint32_t CALL = 0xEC6C;
+        constexpr uint32_t RETAIL_JAL = 0x0C00F416;
+        if(!std::filesystem::exists(EXE_PATH))
+        {
+            std::cout << "ALUN_CD.EXE missing; skipped the A3 sign resume check" << std::endl;
+            return;
+        }
+
+        const GameData game_data;
+        RandomizerWorld world(game_data);
+        PsxExeFile exe(EXE_PATH);
+        check(exe.get_long_le(CALL) == RETAIL_JAL, "The map-script call is not the retail jal");
+        PatchA3BehindMermanWarp().alter_exe_file(exe, game_data, world);
+        const uint32_t word = exe.get_long_le(CALL);
+        check((word >> 26) == 3, "The map-script call was not replaced with a jal");
+        const uint32_t target = 0x80000000u | ((word & 0x03FFFFFFu) << 2);
+        check((target & 3u) == 0, "The sign resume hook is not word-aligned");
+        check(target < LOAD_ADDRESS, "The sign resume hook was not injected below the retail code");
+        check(target >= 0x80018000u, "The sign resume hook landed outside the inject area");
+    }
 }
 
 int main()
@@ -997,6 +1249,8 @@ int main()
         check_executable();
         check_magyscar();
         check_pit_water();
+        check_a3_warp();
+        check_a3_sign_resume();
     }
     catch(const std::exception& error)
     {

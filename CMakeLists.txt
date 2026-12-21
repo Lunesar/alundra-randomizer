@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.21)
 
-project(alundra-randomizer VERSION 1.4.1 LANGUAGES CXX)
+project(alundra-randomizer VERSION 1.4.2 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -95,6 +95,8 @@ set(SOURCES
         "src/patches/patch_remove_cutscenes.hpp"
         "src/patches/patch_softlock_entrances.hpp"
         "src/patches/patch_magyscar_pit.hpp"
+        "src/patches/patch_a3_behind_merman_warp.hpp"
+        "src/patches/patch_a3_behind_merman_warp.cpp"
         "src/patches/patch_set_king_snow_death_count.hpp"
         "src/patches/patch_remove_items_fanfare.hpp"
         "src/patches/patch_fix_wrong_map_transitions.hpp"
