@@ -96,6 +96,7 @@ set(SOURCES
         "src/patches/patch_remove_useless_cephas.hpp"
         "src/patches/patch_remove_cutscenes.hpp"
         "src/patches/patch_softlock_entrances.hpp"
+        "src/patches/patch_softlock_entrances.cpp"
         "src/patches/patch_magyscar_pit.hpp"
         "src/patches/patch_magyscar_pit.cpp"
         "src/patches/patch_a3_behind_merman_warp.hpp"
