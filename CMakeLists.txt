@@ -97,6 +97,7 @@ set(SOURCES
         "src/patches/patch_remove_cutscenes.hpp"
         "src/patches/patch_softlock_entrances.hpp"
         "src/patches/patch_magyscar_pit.hpp"
+        "src/patches/patch_magyscar_pit.cpp"
         "src/patches/patch_a3_behind_merman_warp.hpp"
         "src/patches/patch_a3_behind_merman_warp.cpp"
         "src/patches/patch_set_king_snow_death_count.hpp"
