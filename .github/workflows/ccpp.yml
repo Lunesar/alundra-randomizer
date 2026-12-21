@@ -8,7 +8,7 @@ jobs:
     runs-on: ubuntu-latest
     
     steps:
-    - uses: actions/checkout@v1
+    - uses: actions/checkout@v5
     - name: cmake
       run: cmake -G "Unix Makefiles"
       working-directory: "."
@@ -87,7 +87,7 @@ jobs:
         if extras:
             raise SystemExit("seeds directory is not empty: " + ", ".join(extras))
         PY
-    - uses: actions/upload-artifact@v4
+    - uses: actions/upload-artifact@v7
       with:
         name: alundra-aptools-linux
         path: dist/patcher/linux/
@@ -102,7 +102,7 @@ jobs:
   windows:
     runs-on: windows-latest
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v5
     - name: Configure
       run: cmake -S . -B build -A x64
     - name: Build
@@ -195,7 +195,7 @@ jobs:
         '@
         $zipScript | python - $dest dist/alundra-randomizer-win64.zip
         if ($LASTEXITCODE -ne 0) { throw "could not zip the randomizer package" }
-    - uses: actions/upload-artifact@v4
+    - uses: actions/upload-artifact@v7
       with:
         name: alundra-aptools-win64
         path: dist/patcher/win32/
