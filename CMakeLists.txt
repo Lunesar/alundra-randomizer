@@ -84,6 +84,7 @@ set(SOURCES
         "src/patches/patch_new_game.hpp"
         "src/patches/patch_fix_map_inconsistencies.hpp"
         "src/patches/patch_fairy_pond.hpp"
+        "src/patches/patch_fairy_pond.cpp"
         "src/patches/patch_tarn_manor.hpp"
         "src/patches/patch_shopsanity.hpp"
         "src/patches/patch_original_game_balance.hpp"
