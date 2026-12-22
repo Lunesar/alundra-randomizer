@@ -1,4 +1,5 @@
 #include "randomizer_world.hpp"
+#include "../tools/json.hpp"
 
 #include "../game/game_data.hpp"
 #include "world_node.hpp"

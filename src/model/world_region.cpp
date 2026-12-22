@@ -1,4 +1,5 @@
 #include "world_region.hpp"
+#include "../tools/json.hpp"
 
 #include <utility>
 #include "world_node.hpp"

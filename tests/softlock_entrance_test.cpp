@@ -13,6 +13,7 @@
 #include "../src/constants/map_codes.hpp"
 #include "../src/game/game_data.hpp"
 #include "../src/game/room_strings.hpp"
+#include "../src/tools/json.hpp"
 #include "../src/model/randomizer_world.hpp"
 #include "../src/patches/patch_a3_behind_merman_warp.hpp"
 #include "../src/patches/patch_magyscar_pit.hpp"

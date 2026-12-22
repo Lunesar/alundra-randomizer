@@ -2,7 +2,7 @@
 
 #include <cstdint>
 #include <string>
-#include "../tools/json.hpp"
+#include "../tools/json_fwd.hpp"
 #include "../tools/byte_array.hpp"
 
 class BinaryFile;

@@ -1,7 +1,7 @@
 #pragma once
 
 #include <string>
-#include "../tools/json.hpp"
+#include "../tools/json_fwd.hpp"
 
 class WorldNode;
 class RandomizerWorld;

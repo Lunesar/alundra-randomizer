@@ -10,6 +10,7 @@
 #include "../src/model/randomizer_world.hpp"
 #include "../src/patches/slot_block.hpp"
 #include "../src/randomizer_options.hpp"
+#include "../src/tools/json.hpp"
 #include "../src/patches/patch_new_game.hpp"
 #include "../src/tools/exception.hpp"
 

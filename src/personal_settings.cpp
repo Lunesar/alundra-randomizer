@@ -1,4 +1,5 @@
 #include "personal_settings.hpp"
+#include "tools/json.hpp"
 #include "tools/argument_dictionary.hpp"
 
 PersonalSettings::PersonalSettings(const ArgumentDictionary& args)

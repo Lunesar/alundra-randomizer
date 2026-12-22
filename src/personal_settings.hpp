@@ -2,7 +2,7 @@
 
 #include <cstdint>
 #include <utility>
-#include "tools/json.hpp"
+#include "tools/json_fwd.hpp"
 #include "constants/item_codes.hpp"
 
 class ArgumentDictionary;

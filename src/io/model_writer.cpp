@@ -1,4 +1,5 @@
 #include "io.hpp"
+#include "../tools/json.hpp"
 
 #include "../tools/stringtools.hpp"
 

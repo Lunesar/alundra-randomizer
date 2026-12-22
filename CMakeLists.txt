@@ -150,6 +150,7 @@ set(SOURCES
         "src/tools/byte_array.cpp"
         "src/tools/exception.hpp"
         "src/tools/json.hpp"
+        "src/tools/json_fwd.hpp"
         "src/tools/mips_tools.hpp"
         "src/tools/mips_tools.cpp"
         "src/tools/textbox_formatter.hpp"

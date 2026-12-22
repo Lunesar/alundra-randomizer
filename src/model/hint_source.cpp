@@ -1,4 +1,5 @@
 #include "hint_source.hpp"
+#include "../tools/json.hpp"
 
 #include "world_node.hpp"
 #include "randomizer_world.hpp"

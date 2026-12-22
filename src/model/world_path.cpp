@@ -1,5 +1,6 @@
 #include "../game/game_data.hpp"
 #include "world_path.hpp"
+#include "../tools/json.hpp"
 #include "world_node.hpp"
 #include "../tools/vectools.hpp"
 #include "../tools/exception.hpp"

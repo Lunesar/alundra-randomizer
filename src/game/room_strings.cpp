@@ -1,4 +1,5 @@
 #include "room_strings.hpp"
+#include "../tools/json.hpp"
 #include "../tools/binary_file.hpp"
 #include "../tools/exception.hpp"
 

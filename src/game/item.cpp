@@ -1,4 +1,5 @@
 #include "item.hpp"
+#include "../tools/json.hpp"
 #include "../tools/exception.hpp"
 
 #include <cstdint>

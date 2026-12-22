@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../tools/json.hpp"
+#include "../tools/json_fwd.hpp"
 #include <string>
 
 class RandomizerWorld;

@@ -1,4 +1,5 @@
 #include "randomizer_options.hpp"
+#include "tools/json.hpp"
 
 #include <chrono>
 #include <cstdint>

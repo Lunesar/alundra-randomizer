@@ -7,7 +7,7 @@
 
 #include "../game/item.hpp"
 #include "../constants/item_codes.hpp"
-#include "../tools/json.hpp"
+#include "../tools/json_fwd.hpp"
 
 class GameData;
 class WorldNode;

@@ -1,4 +1,5 @@
 #include "world_node.hpp"
+#include "../tools/json.hpp"
 
 #include <algorithm>
 #include <climits>

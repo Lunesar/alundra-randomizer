@@ -9,7 +9,7 @@
 #include <stdexcept>
 #include <string>
 
-#include "tools/json.hpp"
+#include "tools/json_fwd.hpp"
 #include "constants/item_codes.hpp"
 #include "tools/stringtools.hpp"
 #include "tools/argument_dictionary.hpp"
