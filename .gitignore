@@ -5,8 +5,10 @@ build_release_win64/
 build_release_win32/
 # VSCode internal folder
 .vscode/
-# Auto-generated headers from json files
+# Auto-generated headers and sources from wrapped assets
 *.hxx
+*.json.cpp
+src/assets/patched_balance.bin.cpp
 # Remove any compiled binary
 *.exe
 # Temporary editing files
