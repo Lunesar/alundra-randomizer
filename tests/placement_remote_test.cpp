@@ -895,7 +895,7 @@ namespace
         slot_block::write(exe, *identity);
         exe.inject_stack_cushion();
         MipsCode later;
-        later.add_byte(0xAB);
+        later.nop();
         const uint32_t later_address = exe.inject_code(later);
         check(later_address < slot_block::SLOT_BLOCK_ADDRESS, "A later injection moved onto the slot block");
         check(later_address + static_cast<uint32_t>(later.size()) <= PsxExeFile::TEXT_STACK_FLOOR,
@@ -924,7 +924,7 @@ namespace
         early_bytes.save_as(early_path);
         PsxExeFile early(early_path);
         MipsCode first;
-        first.add_byte(0x00);
+        first.nop();
         early.inject_code(first);
         check(error_of([&] { slot_block::write(early, *identity); }).find("first code") != std::string::npos,
               "A slot block injected second was accepted");
@@ -1002,6 +1002,16 @@ namespace
         }
     }
 
+    // The multiworld fixture leaves shopSanity off, so its placements cover the
+    // sources that remain after apply_options drops the unique shop shelves.
+    RandomizerOptions apply_fixture_options(RandomizerWorld& world, const GameData& game_data,
+                                            const placement_seed_map::Contents& placement)
+    {
+        RandomizerOptions options(placement.options_json, game_data, world);
+        world.apply_options(options, game_data);
+        return options;
+    }
+
     void test_multiworld_format(const std::filesystem::path& dir, const GameData& game_data, RandomizerWorld& world)
     {
         const uint8_t herbs_id = game_data.item("Herbs")->id();
@@ -1012,6 +1022,8 @@ namespace
         check(placement.has_options && placement.permalink.empty(), "Multiworld format options were not kept");
         check(placement.apworld_version == "0.1.5", "Multiworld format dropped apworldVersion");
         check(placement.player == "YourName", "Multiworld format dropped the slot player");
+
+        RandomizerOptions options = apply_fixture_options(world, game_data, placement);
         check(placement.placements.size() == world.item_sources().size(), "Multiworld format is missing a location");
 
         std::array<int, ITEM_COUNT> local_counts {};
@@ -1030,7 +1042,6 @@ namespace
         check(local_counts[herbs_id] == 287, "Multiworld format fixture Herbs count changed");
         check(local_counts[life_id] == 1, "Multiworld format fixture Life Vessel count changed");
 
-        RandomizerOptions options(placement.options_json, game_data, world);
         check(options.seed() == 1, "Multiworld format seed was not applied");
         check(!options.progressive_items(), "Multiworld format progressiveItems was not applied");
         for(size_t item_id = 0; item_id < ITEM_COUNT; ++item_id)
@@ -1234,6 +1245,7 @@ namespace
         check(placement.placements.at(1).remote && !placement.placements.at(1).remote_item.price.has_value(),
               "A chest price was invented");
 
+        apply_fixture_options(world, game_data, placement);
         placement_seed_map::apply(world, game_data, placement.placements);
 
         ItemSource* naomi = source_by_id(world, 273);
@@ -1271,6 +1283,7 @@ namespace
         write_json(chest_price_path, json);
         const placement_seed_map::Contents chest_price = placement_seed_map::read(chest_price_path);
         RandomizerWorld reject_world(game_data);
+        apply_fixture_options(reject_world, game_data, chest_price);
         const std::string rejected = error_of([&] {
             placement_seed_map::apply(reject_world, game_data, chest_price.placements);
         });
@@ -1291,6 +1304,7 @@ namespace
         const auto path = dir / "table_remote.json";
         write_json(path, json);
         const placement_seed_map::Contents placement = placement_seed_map::read(path);
+        apply_fixture_options(world, game_data, placement);
         placement_seed_map::apply(world, game_data, placement.placements);
 
         ItemSource* table = source_by_id(world, 129);
@@ -1334,6 +1348,7 @@ namespace
                                                    RandomizerWorld& world)
     {
         const placement_seed_map::Contents placement = placement_seed_map::read(PLACEMENT_MULTIWORLD_FORMAT_FIXTURE);
+        apply_fixture_options(world, game_data, placement);
         placement_seed_map::apply(world, game_data, placement.placements);
 
         const uint8_t herbs_id = game_data.item("Herbs")->id();
