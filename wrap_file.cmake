@@ -61,12 +61,14 @@ function(WRAP_FILE)
         # removes trailing comma
         string(REGEX REPLACE ", $" "" arrayValues ${arrayValues})
 
-        # declares byte array and the length variables
-        set(arrayDefinition "const unsigned char ${WRAP_FILE_VARIABLE_NAME}[] = { ${arrayValues} };")
-        set(arraySizeDefinition "const size_t ${WRAP_FILE_VARIABLE_NAME}_SIZE = ${arraySize};")
-
-        set(declarations "${arrayDefinition}\n\n${arraySizeDefinition}\n\n")
-        file(WRITE "${WRAP_FILE_SOURCE_FILE}.hxx" "${declarations}")
+        # The header only declares the array. A second include then shares one
+        # definition. A const array in a header has internal linkage, so each
+        # translation unit that included it kept its own copy.
+        get_filename_component(headerName "${WRAP_FILE_SOURCE_FILE}.hxx" NAME)
+        set(headerText "#pragma once\n\n#include <cstddef>\n\nextern const unsigned char ${WRAP_FILE_VARIABLE_NAME}[];\nextern const size_t ${WRAP_FILE_VARIABLE_NAME}_SIZE;\n")
+        set(sourceText "#include \"${headerName}\"\n\nextern const unsigned char ${WRAP_FILE_VARIABLE_NAME}[] = { ${arrayValues} };\n\nextern const size_t ${WRAP_FILE_VARIABLE_NAME}_SIZE = ${arraySize};\n")
+        file(WRITE "${WRAP_FILE_SOURCE_FILE}.hxx" "${headerText}")
+        file(WRITE "${WRAP_FILE_SOURCE_FILE}.cpp" "${sourceText}")
 #    endif()
 endfunction()
 

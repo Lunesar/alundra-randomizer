@@ -19,9 +19,11 @@ macro(WRAPPED_DEPENDENCY)
     message(STATUS "Defining wrapped dependency for ${CMAKE_CURRENT_SOURCE_DIR}/${ARGV1}")
     add_custom_command(
             OUTPUT "${CMAKE_CURRENT_SOURCE_DIR}/${ARGV1}.hxx"
+                   "${CMAKE_CURRENT_SOURCE_DIR}/${ARGV1}.cpp"
             COMMAND "${CMAKE_COMMAND}"
             ARGS -DINPUT_FILE="${ARGV1}" -DVARIABLE_NAME="${ARGV2}" -DPROCESS_TYPE="${ARGV0}" -P "wrap_file.cmake"
             DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/${ARGV1}"
+                    "${CMAKE_CURRENT_SOURCE_DIR}/wrap_file.cmake"
             WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
     )
 endmacro()
@@ -38,12 +40,19 @@ wrapped_dependency(RAW    src/assets/patched_balance.bin     PATCHED_BALANCE)
 set(SOURCES
         # --- Auto-generated dependencies ----------------------------------------
         "src/game/data/item.json.hxx"
+        "src/game/data/item.json.cpp"
         "src/model/data/world_node.json.hxx"
+        "src/model/data/world_node.json.cpp"
         "src/model/data/world_path.json.hxx"
+        "src/model/data/world_path.json.cpp"
         "src/model/data/item_source.json.hxx"
+        "src/model/data/item_source.json.cpp"
         "src/model/data/hint_source.json.hxx"
+        "src/model/data/hint_source.json.cpp"
         "src/model/data/world_region.json.hxx"
+        "src/model/data/world_region.json.cpp"
         "src/assets/patched_balance.bin.hxx"
+        "src/assets/patched_balance.bin.cpp"
 
         # --- Constants ----------------------------------------
         "src/constants/item_codes.hpp"
