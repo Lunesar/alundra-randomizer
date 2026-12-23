@@ -56,10 +56,25 @@ ItemSource* RandomizerWorld::item_source(const std::string& name) const
     throw std::out_of_range("No ItemSource with name '" + name + "'");
 }
 
+ItemSource* RandomizerWorld::item_source(uint16_t id) const
+{
+    ItemSource* source = this->find_item_source(id);
+    if(!source)
+        throw std::out_of_range("No ItemSource with index " + std::to_string(id));
+    return source;
+}
+
+ItemSource* RandomizerWorld::find_item_source(uint16_t id) const
+{
+    if(id >= _item_sources_by_index.size())
+        return nullptr;
+    return _item_sources_by_index[id];
+}
+
 uint16_t RandomizerWorld::item_source_id(const ItemSource* source) const
 {
-    for(size_t i=0 ; i<_item_sources.size() ; ++i)
-        if(source == _item_sources[i])
+    for(size_t i=0 ; i<_item_sources_by_index.size() ; ++i)
+        if(source == _item_sources_by_index[i])
             return (uint16_t)i;
 
     throw std::out_of_range("ItemSource was not found when looking for its ID");
@@ -100,7 +115,9 @@ void RandomizerWorld::init_item_sources(const GameData& game_data)
     Json item_sources_json = Json::parse(ITEM_SOURCES_JSON);
     for(const Json& source_json : item_sources_json)
     {
-        _item_sources.emplace_back(ItemSource::from_json(source_json, game_data, *this));
+        ItemSource* source = ItemSource::from_json(source_json, game_data, *this);
+        _item_sources.emplace_back(source);
+        _item_sources_by_index.emplace_back(source);
     }
 
 #ifdef DEBUG
@@ -171,29 +188,34 @@ void RandomizerWorld::apply_options(const RandomizerOptions& options, const Game
     {
         std::vector<ItemSource*> kept;
         kept.reserve(_item_sources.size());
-        for(ItemSource* source : _item_sources)
+        for(ItemSource*& slot : _item_sources_by_index)
         {
-            const bool drop_shop = source->shopsanity() && !options.shopsanity();
-            const bool drop_dream = source->dreamsanity() && !options.dreamsanity();
+            if(!slot)
+                continue;
+            const bool drop_shop = slot->shopsanity() && !options.shopsanity();
+            const bool drop_dream = slot->dreamsanity() && !options.dreamsanity();
             if(!drop_shop && !drop_dream)
             {
-                kept.emplace_back(source);
+                kept.emplace_back(slot);
                 continue;
             }
-            if(source->node())
-                source->node()->remove_item_source(source);
-            delete source;
+            if(slot->node())
+                slot->node()->remove_item_source(slot);
+            delete slot;
+            slot = nullptr;
         }
         _item_sources = std::move(kept);
     }
 
     // Apply item sources which contents were set inside the preset configuration
     for(auto& [source_id, item_id] : options.fixed_item_sources())
-        _item_sources[source_id]->item(game_data.item(item_id));
+        if(ItemSource* source = this->find_item_source(source_id))
+            source->item(game_data.item(item_id));
 
     // Mark item sources that cannot contain progression with a specific flag
     for(uint16_t source_id : options.item_sources_without_progression())
-        _item_sources[source_id]->can_contain_progression(false);
+        if(ItemSource* source = this->find_item_source(source_id))
+            source->can_contain_progression(false);
 
     // Keep an editable copy of the items distribution from rando options
     _items_distribution = options.items_distribution();

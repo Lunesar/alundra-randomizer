@@ -27,6 +27,8 @@ const std::string OLEN_FALCON =
     "Olen's Nightmare: Chest dropped after killing the 4 Murggs (timed) (Gilded Falcon)";
 const std::string WENDELL_HERBS =
     "Wendell's Dream: Chest hidden behind stone column (Herbs)";
+const std::string NAOMI_UNIQUE_1 = "Naomi's Shop: Item #1 unique";
+const std::string LURVY_UNIQUE_4 = "Lurvy's Shop: Item #4 unique";
 
 void expect(bool condition, const std::string& message)
 {
@@ -128,6 +130,87 @@ void test_world_filters_dream_chests(const GameData& game_data)
     expect(olen_gone, "Olen's falcon was still a location with Dream Sanity off");
 }
 
+void test_source_indices_survive_dropped_option_sources(const GameData& game_data)
+{
+    // Dream chests sit before the unique shop shelves in item_source.json.
+    // Dropping the 41 dream chests must not shift indices for the shop shelves
+    // in apply_options() or options.to_json().
+    {
+        RandomizerWorld world(game_data);
+        Json json = options_json(false, true);
+        json["randomizerSettings"]["fixedItemSources"] = { { NAOMI_UNIQUE_1, "Herbs" } };
+        json["randomizerSettings"]["itemSourcesWithoutProgression"] = { LURVY_UNIQUE_4 };
+
+        RandomizerOptions options = options_from(json, game_data, world);
+        world.apply_options(options, game_data);
+
+        ItemSource* naomi = world.item_source(NAOMI_UNIQUE_1);
+        expect(naomi->item() != nullptr && naomi->item()->name() == "Herbs",
+               "Fixed item did not land on Naomi's Shop: Item #1 unique");
+        ItemSource* lurvy = world.item_source(LURVY_UNIQUE_4);
+        expect(!lurvy->can_contain_progression(),
+               "Lurvy's Shop: Item #4 unique was not marked without progression");
+
+        Json serialized = options.to_json(game_data, world);
+        expect(serialized["randomizerSettings"]["fixedItemSources"].at(NAOMI_UNIQUE_1) == "Herbs",
+               "to_json lost fixed Naomi's Shop: Item #1 unique after filtering");
+        expect(serialized["randomizerSettings"]["itemSourcesWithoutProgression"].size() == 1
+               && serialized["randomizerSettings"]["itemSourcesWithoutProgression"][0] == LURVY_UNIQUE_4,
+               "to_json lost non-progression Lurvy's Shop: Item #4 unique after filtering");
+    }
+
+    // Naming a disabled dream chest must be ignored without touching the shop
+    // shelf that shifted into its vector slot.
+    {
+        RandomizerWorld world(game_data);
+        Json json = options_json(false, true);
+        json["randomizerSettings"]["fixedItemSources"] = { { WENDELL_HERBS, "Herbs" } };
+        json["randomizerSettings"]["itemSourcesWithoutProgression"] = { OLEN_FALCON };
+
+        RandomizerOptions options = options_from(json, game_data, world);
+        world.apply_options(options, game_data);
+
+        ItemSource* naomi = world.item_source(NAOMI_UNIQUE_1);
+        expect(naomi->item() == nullptr,
+               "Disabled dream fixedItemSources leaked onto Naomi's Shop: Item #1 unique");
+        for(const ItemSource* source : world.item_sources())
+        {
+            if(source->shopsanity())
+            {
+                expect(source->can_contain_progression(),
+                       "Disabled dream itemSourcesWithoutProgression leaked onto a shop shelf");
+            }
+        }
+
+        Json serialized = options.to_json(game_data, world);
+        expect(serialized["randomizerSettings"]["fixedItemSources"].empty(),
+               "to_json emitted a dropped dream chest in fixedItemSources");
+        expect(serialized["randomizerSettings"]["itemSourcesWithoutProgression"].empty(),
+               "to_json emitted a dropped dream chest in itemSourcesWithoutProgression");
+    }
+
+    // Naming a disabled shop shelf while Dream Sanity is on must also be ignored.
+    {
+        RandomizerWorld world(game_data);
+        Json json = options_json(true, false);
+        json["randomizerSettings"]["fixedItemSources"] = { { NAOMI_UNIQUE_1, "Herbs" } };
+        json["randomizerSettings"]["itemSourcesWithoutProgression"] = { LURVY_UNIQUE_4 };
+
+        RandomizerOptions options = options_from(json, game_data, world);
+        world.apply_options(options, game_data);
+
+        ItemSource* wendell = world.item_source(WENDELL_HERBS);
+        expect(wendell->item() == nullptr && wendell->can_contain_progression(),
+               "Disabled shop options affected a dream chest");
+
+        Json serialized = options.to_json(game_data, world);
+        expect(serialized["randomizerSettings"]["fixedItemSources"].empty(),
+               "to_json emitted a dropped shop shelf in fixedItemSources");
+        expect(serialized["randomizerSettings"]["itemSourcesWithoutProgression"].empty(),
+               "to_json emitted a dropped shop shelf in itemSourcesWithoutProgression");
+    }
+}
+
 void test_patch_writes_the_two_collected_flags(const GameData& game_data, const RandomizerWorld& world)
 {
     // Olen's record sits later in DATAS.BIN than Elene's. The buffer has to
@@ -174,6 +257,7 @@ int main()
         RandomizerWorld world(game_data);
         test_option_defaults_off_and_roundtrips(game_data, world);
         test_world_filters_dream_chests(game_data);
+        test_source_indices_survive_dropped_option_sources(game_data);
         test_patch_writes_the_two_collected_flags(game_data, world);
         std::cout << "Dream Sanity option tests passed." << std::endl;
         return 0;

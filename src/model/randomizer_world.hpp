@@ -20,6 +20,10 @@ class RandomizerWorld {
 private:
     /// A list of all item sources (events / locations where to get an item)
     std::vector<ItemSource*> _item_sources;
+
+    /// Loaded item sources at their original indices. Dropped option-gated
+    /// sources are cleared to nullptr so positional indices stay stable.
+    std::vector<ItemSource*> _item_sources_by_index;
     
     /// A list of all logic nodes
     std::map<std::string, WorldNode*> _nodes;
@@ -55,7 +59,8 @@ public:
     [[nodiscard]] const std::vector<ItemSource*>& item_sources() const { return _item_sources; }
     [[nodiscard]] std::vector<ItemSource*>& item_sources() { return _item_sources; }
     [[nodiscard]] ItemSource* item_source(const std::string& name) const;
-    [[nodiscard]] ItemSource* item_source(uint16_t id) const { return _item_sources.at(id); }
+    [[nodiscard]] ItemSource* item_source(uint16_t id) const;
+    [[nodiscard]] ItemSource* find_item_source(uint16_t id) const;
     [[nodiscard]] uint16_t item_source_id(const ItemSource* source) const;
     [[nodiscard]] std::vector<ItemSource*> item_sources_with_item(const Item* item) const;
 

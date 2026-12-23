@@ -170,7 +170,9 @@ Json RandomizerOptions::to_json(const GameData& game_data, const RandomizerWorld
     json["randomizerSettings"]["fixedItemSources"] = Json::object();
     for(auto& [item_source_id, item_id] : _fixed_item_sources)
     {
-        ItemSource* item_source = world.item_source(item_source_id);
+        ItemSource* item_source = world.find_item_source(item_source_id);
+        if(!item_source)
+            continue;
         const Item* item = game_data.item(item_id);
         json["randomizerSettings"]["fixedItemSources"][item_source->pretty_name()] = item->name();
     }
@@ -178,7 +180,9 @@ Json RandomizerOptions::to_json(const GameData& game_data, const RandomizerWorld
     json["randomizerSettings"]["itemSourcesWithoutProgression"] = Json::array();
     for(uint16_t item_source_id : _item_sources_without_progression)
     {
-        ItemSource* item_source = world.item_source(item_source_id);
+        ItemSource* item_source = world.find_item_source(item_source_id);
+        if(!item_source)
+            continue;
         json["randomizerSettings"]["itemSourcesWithoutProgression"].emplace_back(item_source->pretty_name());
     }
 
