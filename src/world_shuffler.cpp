@@ -468,8 +468,14 @@ void WorldShuffler::init_hint_collections()
 {
     // A shuffled list of regions, used for the "barren / useful node" hints
     for(WorldRegion* region : _world.regions())
-        if(region->can_be_hinted_as_required())
-            _hintable_region_requirements.emplace_back(region);
+    {
+        if(!region->can_be_hinted_as_required())
+            continue;
+        // Dream regions hold no item sources while Dream Sanity is off, so they stay out.
+        if(region->item_sources().empty())
+            continue;
+        _hintable_region_requirements.emplace_back(region);
+    }
     vectools::shuffle(_hintable_region_requirements, _rng);
 
     // A shuffled list of items which location is interesting, useful for the "item X is in Y" hints
