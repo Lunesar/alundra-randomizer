@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.21)
 
-project(alundra-randomizer VERSION 1.4.2 LANGUAGES CXX)
+project(alundra-randomizer VERSION 1.4.3 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -94,6 +94,8 @@ set(SOURCES
         "src/patches/patch_fix_map_inconsistencies.hpp"
         "src/patches/patch_fairy_pond.hpp"
         "src/patches/patch_fairy_pond.cpp"
+        "src/patches/patch_dream_chest_flags.hpp"
+        "src/patches/patch_dream_chest_flags.cpp"
         "src/patches/patch_tarn_manor.hpp"
         "src/patches/patch_tarn_manor.cpp"
         "src/patches/patch_shopsanity.hpp"
@@ -189,6 +191,7 @@ foreach(test IN ITEMS
         shop_capacity_test
         shoulder_equipment_option_test
         shopsanity_option_test
+        dreamsanity_option_test
         softlock_entrance_test)
     add_executable(${test} tests/${test}.cpp)
     target_link_libraries(${test} PRIVATE randomizer)

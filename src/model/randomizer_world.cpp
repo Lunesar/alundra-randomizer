@@ -167,13 +167,15 @@ void RandomizerWorld::init_hint_sources()
 
 void RandomizerWorld::apply_options(const RandomizerOptions& options, const GameData& game_data)
 {
-    if(!options.shopsanity())
+    if(!options.shopsanity() || !options.dreamsanity())
     {
         std::vector<ItemSource*> kept;
         kept.reserve(_item_sources.size());
         for(ItemSource* source : _item_sources)
         {
-            if(!source->shopsanity())
+            const bool drop_shop = source->shopsanity() && !options.shopsanity();
+            const bool drop_dream = source->dreamsanity() && !options.dreamsanity();
+            if(!drop_shop && !drop_dream)
             {
                 kept.emplace_back(source);
                 continue;

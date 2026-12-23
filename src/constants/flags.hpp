@@ -122,6 +122,19 @@ constexpr Flag FLAG_FAIRY_POND_REWARD_CHEST = Flag(0xD3AB, 0);
 // leaves it clear. Story flag 0x006C is unchanged and is not this check.
 constexpr Flag FLAG_TARNS_MANOR_TABLE = Flag(0xD3AB, 1);
 
+// Event code 0x0703. Olen's Nightmare map 362, the falcon after the four Murggs.
+// Retail stores collected halfword 0 at record 0x4F9F570. FlagOn(0) sets
+// nothing, so the chest would be full on every later visit. PatchDreamChestFlags
+// writes this bit. New game leaves it clear. Bit 6 of this byte is Meia's
+// Dream Life Vessel (0x0706) and is not spare.
+constexpr Flag FLAG_OLENS_NIGHTMARE_FALCON = Flag(0xD414, 3);
+
+// Event code 0x0705. Elene's Dream map 54, the right herb on the column reached
+// from Meia's head (record 0xD67234, x=76). Retail shares 0x0428 with the chest
+// one tile left, so opening either emptied both. PatchDreamChestFlags gives
+// this chest its own bit. The left chest keeps 0x0428. New game leaves this clear.
+constexpr Flag FLAG_ELENES_DREAM_FIRE_COLUMN_RIGHT = Flag(0xD414, 5);
+
 // Speaker lines that had no permanent bit of their own. PatchApplyHintText
 // sets each one when that line has been dismissed. New game leaves them clear.
 // 0x0058 is the next spare code and is not used: Jess has no safe byte.

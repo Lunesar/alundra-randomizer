@@ -84,6 +84,9 @@ private:
     /// A one-time unique shelf that exists only while Shop Sanity is on.
     bool _shopsanity = false;
 
+    /// A dream or nightmare chest that exists only while Dream Sanity is on.
+    bool _dreamsanity = false;
+
 public:
     ItemSource() = default;
     virtual ~ItemSource() = default;
@@ -144,6 +147,9 @@ public:
 
     [[nodiscard]] bool shopsanity() const { return _shopsanity; }
     void shopsanity(bool value) { _shopsanity = value; }
+
+    [[nodiscard]] bool dreamsanity() const { return _dreamsanity; }
+    void dreamsanity(bool value) { _dreamsanity = value; }
 
     [[nodiscard]] int fill_priority() const;
 

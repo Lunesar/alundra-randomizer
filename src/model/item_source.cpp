@@ -78,6 +78,8 @@ Json ItemSource::to_json() const
         json["eventCode"] = *_event_code;
     if(_shopsanity)
         json["shopsanity"] = true;
+    if(_dreamsanity)
+        json["dreamsanity"] = true;
 
     return json;
 }
@@ -112,6 +114,8 @@ ItemSource* ItemSource::from_json(const Json& json, const GameData& game_data, c
             source->event_code(value);
         else if(key == "shopsanity")
             source->shopsanity(value);
+        else if(key == "dreamsanity")
+            source->dreamsanity(value);
         else
             throw RandomizerException("Unknown key '" + key + "' in ItemSource JSON");
     }

@@ -1,4 +1,4 @@
-![version](https://img.shields.io/badge/Version-1.4.2-blue)
+![version](https://img.shields.io/badge/Version-1.4.3-blue)
 ![compile](https://github.com/Lunesar/alundra-randomizer/workflows/Compile/badge.svg)
 
 # Alundra Randomizer
@@ -6,7 +6,7 @@
 This project is a randomizer for the excellent action RPG Alundra, released on the first PlayStation in 1997.
 It works on a 1.1 US image of the game by randomizing item sources and altering the game to make it more enjoyable in a randomizer format.
 
-Version 1.4.2 is the Archipelago line of this fork. It is not the feature list on [Dinopony's 1.3.0 milestone](https://github.com/Dinopony/alundra-randomizer/milestone/7). Permalinks written by 1.3.x are rejected: the version byte in a 1.4.x permalink is 14. A 1.4.0 permalink still loads; shopSanity is off when that trailing bit is missing.
+Version 1.4.3 is the Archipelago line of this fork. It is not the feature list on [Dinopony's 1.3.0 milestone](https://github.com/Dinopony/alundra-randomizer/milestone/7). Permalinks written by 1.3.x are rejected: the version byte in a 1.4.x permalink is 14. A 1.4.0 permalink still loads; shopSanity is off when that trailing bit is missing. dreamSanity is the bit after shopSanity and is off when that bit is missing.
 
 ## Game flow
 

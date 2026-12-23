@@ -69,6 +69,12 @@ private:
     /// FIXME(1.5.0): pack and unpack this with the other game-setting bools.
     bool _shopsanity = false;
 
+    /// Dream and nightmare chests. Off leaves them out of the item pool.
+    /// The bit is packed after shopSanity, so an older permalink that ends on
+    /// the shopSanity bit still loads with this off.
+    /// FIXME(1.5.0): pack and unpack this with the other game-setting bools.
+    bool _dreamsanity = false;
+
     // ------------- Randomization settings -------------
 
     /// The random number generator's seed, determining all of the randomization. Generating two seeds
@@ -133,6 +139,7 @@ public:
     [[nodiscard]] bool gameplay_shoulder_equipment() const { return _gameplay_shoulder_equipment; }
     void apply_gameplay_shoulder_equipment_override(const ArgumentDictionary& args);
     [[nodiscard]] bool shopsanity() const { return _shopsanity; }
+    [[nodiscard]] bool dreamsanity() const { return _dreamsanity; }
 
     [[nodiscard]] const std::map<uint16_t, uint8_t>& fixed_item_sources() const { return _fixed_item_sources; }
     [[nodiscard]] const std::vector<uint16_t>& item_sources_without_progression() const { return _item_sources_without_progression; }

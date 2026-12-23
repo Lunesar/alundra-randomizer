@@ -36,6 +36,10 @@ const std::vector<std::string> RESTOCK_SHELVES = {
     "Lurvy's Shop: Item #4 (Magic Elixyr)",
 };
 
+// Dream chests load with the JSON and leave the world unless dreamSanity is on.
+// These tests omit that key, so both the on and off cases drop them.
+constexpr size_t DREAM_CHESTS = 41;
+
 constexpr uint32_t EXE_LOAD = 0x80020000;
 constexpr uint32_t EXE_SIZE = 0xB0000;
 constexpr uint32_t SHOP_RECEIVE_CALL = 0x2117C;
@@ -134,7 +138,8 @@ void test_world_keeps_unique_shelves_when_on(const GameData& game_data)
 
     RandomizerOptions options = options_from(options_json(true), game_data, world);
     world.apply_options(options, game_data);
-    expect(world.item_sources().size() == loaded, "Shop Sanity on removed unique shelves");
+    expect(world.item_sources().size() == loaded - DREAM_CHESTS,
+           "Shop Sanity on changed the source count by more than the dream chests");
     expect(unique_count(world) == UNIQUE_SHELVES.size(),
            "Shop Sanity on left the unique shelves unmarked");
     for(const std::string& name : UNIQUE_SHELVES)
@@ -147,7 +152,7 @@ void test_world_drops_unique_shelves_when_off(const GameData& game_data)
     const size_t loaded = world.item_sources().size();
     RandomizerOptions options = options_from(options_json(false), game_data, world);
     world.apply_options(options, game_data);
-    expect(world.item_sources().size() == loaded - UNIQUE_SHELVES.size(),
+    expect(world.item_sources().size() == loaded - DREAM_CHESTS - UNIQUE_SHELVES.size(),
            "Shop Sanity off did not drop the seven unique shelves");
     expect(unique_count(world) == 0, "Shop Sanity off left unique shelves in the world");
     for(const std::string& name : UNIQUE_SHELVES)
