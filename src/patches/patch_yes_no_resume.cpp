@@ -43,14 +43,6 @@ namespace
         code.label_(done);
     }
 
-    // The addiu is the load delay. A mismatch leaves this script alone.
-    void emit_byte_is(MipsCode& code, uint16_t offset, uint8_t expected, const char* fail)
-    {
-        code.lbu(reg_V0, reg_T0, offset, false);
-        code.addiu(reg_V1, reg_ZERO, expected);
-        code.bne(reg_V0, reg_V1, fail);
-    }
-
     // s0 is the player. s1 is the global script block. The map-script poll
     // runs before either is used.
     void emit_prologue(MipsCode& code)
@@ -102,19 +94,42 @@ namespace
         code.beq(reg_V0, reg_ZERO, "resume_done");
     }
 
-    // Byte 1 is the string index. Bytes 18-24 are the destination. Vanilla
-    // conversations do not have this shape, including map 198, which uses
-    // the same page flag and different bytes after opcode 0x44. A finished
-    // script sits on 0xFF and is not started again.
+    // An item check may sit in front of the Yes/No warp, so the 26-byte
+    // script is not always at the base. t2 walks from the base up to the
+    // PC. Byte 1 is the string index. Bytes 18-24 are the destination.
+    // The PC has to fall inside those 26 bytes. A refusal placed after
+    // the warp, and a script sitting on 0xFF, are left alone. Vanilla
+    // conversations do not contain this warp, including map 198, which
+    // uses the same page flag.
     void emit_script_match(MipsCode& code)
     {
-        emit_byte_is(code, 0, yes_no_script::SHAPE[0], "resume_done");
-        for(uint16_t index = 2; index < 18; ++index)
-            emit_byte_is(code, index, yes_no_script::SHAPE[index], "resume_done");
+        code.set_(reg_T2, reg_T0);
+        code.label_("scan");
+        code.slt(reg_V0, reg_T2, reg_T1);
+        code.beq(reg_V0, reg_ZERO, "resume_done");
 
+        code.lbu(reg_V0, reg_T2, 0, false);
+        code.addiu(reg_V1, reg_ZERO, yes_no_script::SAMPLE_WARP[0]);
+        code.bne(reg_V0, reg_V1, "scan_next");
+        for(uint16_t index = 2; index < 18; ++index)
+        {
+            code.lbu(reg_V0, reg_T2, index, false);
+            code.addiu(reg_V1, reg_ZERO, yes_no_script::SAMPLE_WARP[index]);
+            code.bne(reg_V0, reg_V1, "scan_next");
+        }
+
+        code.addiu(reg_T3, reg_T2, yes_no_script::BYTES);
+        code.slt(reg_V0, reg_T1, reg_T3);
+        code.beq(reg_V0, reg_ZERO, "scan_next");
         code.lbu(reg_V0, reg_T1, 0, false);
         code.addiu(reg_V1, reg_ZERO, 0xFF);
         code.beq(reg_V0, reg_V1, "resume_done");
+        code.bra_("resume_script");
+
+        code.label_("scan_next");
+        code.addiu(reg_T2, reg_T2, 1);
+        code.bra_("scan");
+        code.label_("resume_script");
     }
 
     // Mode 1 keeps a script whose base and PC are already set. The player's

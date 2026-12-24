@@ -9,13 +9,16 @@
 #include <string>
 
 /**
- * Two new signs go on Inoa (map 241). Each is a 20-byte entity on the walk
- * tile left of the door, and each gets a 26-byte script. Map 241's interact
- * table has exactly six slots and the code starts on the next byte, so the
- * two new slots are a 4-byte insert. The entities are inserted at the end of
- * the entity list. The scripts sit in front of the sprite sheet, because an
- * event-code offset is a signed 16-bit displacement from the code base and
- * the zero tail is past that range.
+ * Three new signs go on Inoa (map 241). Each is a 20-byte entity on the
+ * walk tile beside the door. Wendell and Kline are to the left. Bonaire
+ * is to the right of portal (15, 52), the south-row house southeast of
+ * Lutas. Map 241's interact table has exactly six slots and the code
+ * starts on the next byte. The three new slots are 6 bytes, padded to 8
+ * so the code, the entities, and the effect animations stay 4-byte aligned.
+ * The entities are inserted at the end of the entity list. The scripts
+ * sit in front of the sprite sheet, because an event-code offset is a
+ * signed 16-bit displacement from the code base and the zero tail is
+ * past that range.
  *
  * Olen's sign already exists on Overworld C2 (map 10), beside the door at
  * tile (5, 25). The entity stays where it is. Its interact script is
@@ -23,7 +26,9 @@
  * signed range. The vanilla 4-byte script is left in place, orphaned.
  *
  * Sheet, scroll, and string offsets move with each insert and stay 4-byte
- * aligned. Neither map holds an item source. The shifts fit in each map's
+ * aligned. The interact insert is padded to a multiple of 4 as well, because
+ * the effect animations move with it and are read as words. Neither map holds
+ * an item source. The shifts fit in each map's
  * zero tail, so the file size does not change.
  *
  * The signs use sprite 0xFE and direction 0x40, the same pair as Olen's
@@ -48,19 +53,33 @@ namespace
     constexpr uint32_t INOA_ENTITY_END = INOA_SI + 0xA3C;
     constexpr uint32_t INOA_SHEET = INOA + INOA_SHEET_OFF;
     constexpr uint32_t INOA_SPRITE_END = INOA_SHEET_OFF - INOA_SI_OFF;
-    constexpr uint32_t F_SHIFT = 4;
     constexpr uint32_t ENTITY_BYTES = 20;
-    constexpr uint32_t ENTITY_SHIFT = ENTITY_BYTES * 2;
-    constexpr uint32_t SCRIPT_PAIR = dream_signs::SCRIPT_BYTES * 2;
+    // One interact slot and one entity per sign. The next sign increments
+    // INOA_SIGNS and adds its script to INOA_SCRIPT_BYTES. The slot bytes
+    // are rounded up to a multiple of 4. A 2-mod-4 slide faults the
+    // effect-animation load.
+    constexpr uint32_t INOA_SIGNS = 3;
+    constexpr uint32_t F_SHIFT = (INOA_SIGNS * 2u + 3u) & ~3u;
+    constexpr uint32_t ENTITY_SHIFT = ENTITY_BYTES * INOA_SIGNS;
+    constexpr uint32_t INOA_SCRIPT_BYTES = static_cast<uint32_t>(
+        dream_signs::WENDELL_SCRIPT.size()
+        + dream_signs::KLINE_SCRIPT.size()
+        + dream_signs::BONAIRE_SCRIPT.size());
     constexpr uint32_t MID_SHIFT = F_SHIFT + ENTITY_SHIFT;
-    constexpr uint32_t TAIL_SHIFT = (F_SHIFT + ENTITY_SHIFT + SCRIPT_PAIR + 3u) & ~3u;
+    constexpr uint32_t TAIL_SHIFT = (MID_SHIFT + INOA_SCRIPT_BYTES + 3u) & ~3u;
+    static_assert(F_SHIFT % 4 == 0);
+    static_assert(MID_SHIFT % 4 == 0);
+    static_assert(TAIL_SHIFT % 4 == 0);
     constexpr uint32_t INOA_SCRIPT = INOA_SHEET + MID_SHIFT;
     constexpr uint16_t WENDELL_OFFSET = static_cast<uint16_t>(INOA_SCRIPT - INOA_CODES);
-    constexpr uint16_t KLINE_OFFSET = static_cast<uint16_t>(WENDELL_OFFSET + dream_signs::SCRIPT_BYTES);
+    constexpr uint16_t KLINE_OFFSET = static_cast<uint16_t>(WENDELL_OFFSET + dream_signs::WENDELL_SCRIPT.size());
+    constexpr uint16_t BONAIRE_OFFSET = static_cast<uint16_t>(KLINE_OFFSET + dream_signs::KLINE_SCRIPT.size());
     constexpr uint32_t SPRITE_SLOTS = 257;
     constexpr int INOA_SPRITES = 9;
     constexpr int WENDELL_STRING = 5;
     constexpr int KLINE_STRING = 6;
+    constexpr int BONAIRE_STRING = dream_signs::BONAIRE_STRING;
+    constexpr int BONAIRE_NEED_STRING = dream_signs::BONAIRE_NEED_STRING;
 
     constexpr uint32_t C2 = 0x339000;
     constexpr uint32_t C2_END = 0x390800;
@@ -84,20 +103,20 @@ namespace
     static_assert(F_INSERT == 0x36AD8AC);
     static_assert(INOA_ENTITY_END == 0x36ADCF4);
     static_assert(INOA_SHEET == 0x36B39C0);
-    static_assert(F_SHIFT == 4);
-    static_assert(ENTITY_SHIFT == 40);
-    static_assert(SCRIPT_PAIR == 52);
-    static_assert(MID_SHIFT == 44);
-    static_assert(TAIL_SHIFT == 96);
-    static_assert(INOA_SCRIPT == 0x36B39EC);
-    static_assert(WENDELL_OFFSET == 0x6170);
-    static_assert(KLINE_OFFSET == 0x618A);
-    static_assert(WENDELL_OFFSET < 0x8000);
-    static_assert(KLINE_OFFSET < 0x8000);
+    static_assert(F_SHIFT == 8);
+    static_assert(ENTITY_SHIFT == 60);
+    static_assert(INOA_SCRIPT_BYTES == 88);
+    static_assert(MID_SHIFT == 68);
+    static_assert(TAIL_SHIFT == 156);
+    static_assert(INOA_SCRIPT == 0x36B3A04);
+    static_assert(WENDELL_OFFSET == 0x6188);
+    static_assert(KLINE_OFFSET == 0x61A2);
+    static_assert(BONAIRE_OFFSET == 0x61BC);
+    static_assert(BONAIRE_OFFSET < 0x8000);
     static_assert((INOA_SHEET_OFF + TAIL_SHIFT) % 4 == 0);
     static_assert((INOA_SCROLL_OFF + TAIL_SHIFT) % 4 == 0);
     static_assert((INOA_STRINGS_OFF + TAIL_SHIFT) % 4 == 0);
-    static_assert(INOA_SCRIPT + SCRIPT_PAIR == INOA_SHEET + TAIL_SHIFT);
+    static_assert(INOA_SCRIPT + INOA_SCRIPT_BYTES == INOA_SHEET + TAIL_SHIFT);
 
     static_assert(C2_SI == 0x364228);
     static_assert(C2_CODES == 0x364970);
@@ -173,7 +192,7 @@ namespace
         // Tables A-F sit before the insert. A script offset is a displacement
         // from the code base. Every vanilla script in Inoa starts at or after
         // that insert and ends before the entity list, so each one moves by
-        // the same 4 bytes. A zero slot is unused.
+        // the interact insert. A zero slot is unused.
         constexpr uint32_t RANGES[][2] = {
             {0x5C4, 0x5C8},
             {0x5C8, 0x5D8},
@@ -300,11 +319,14 @@ namespace
 
         expect_open_tile(data, INOA, 4, 33, 0x0A);
         expect_open_tile(data, INOA, 45, 52, 0x01);
+        expect_open_tile(data, INOA, 16, 52, 0x01);
         expect_tile_free(data, INOA_SI + 0x8D4, 8, 66);
         expect_tile_free(data, INOA_SI + 0x8D4, 90, 104);
+        expect_tile_free(data, INOA_SI + 0x8D4, 32, 104);
 
         RoomStrings strings(MAP_INOA_RANDOMIZER, data);
-        if(strings.string(WENDELL_STRING) != "" || strings.string(KLINE_STRING) != "")
+        if(strings.string(WENDELL_STRING) != "" || strings.string(KLINE_STRING) != ""
+           || strings.string(BONAIRE_STRING) != "" || strings.string(BONAIRE_NEED_STRING) != "")
             throw RandomizerException("Dream entrance did not find empty Inoa sign strings.");
     }
 
@@ -321,11 +343,20 @@ namespace
         shift_script_offsets(data);
         data.set_word_le(F_INSERT, WENDELL_OFFSET);
         data.set_word_le(F_INSERT + 2, KLINE_OFFSET);
+        data.set_word_le(F_INSERT + 4, BONAIRE_OFFSET);
+        for(uint32_t at = F_INSERT + INOA_SIGNS * 2; at < F_INSERT + F_SHIFT; ++at)
+            data.set_byte(at, 0);
 
         write_sign(data, INOA_ENTITY_END + F_SHIFT, 8, 66, 20, 0x86);
         write_sign(data, INOA_ENTITY_END + F_SHIFT + ENTITY_BYTES, 90, 104, 2, 0x87);
-        data.set_bytes(INOA_SCRIPT, dream_signs::WENDELL_SCRIPT.data(), dream_signs::SCRIPT_BYTES);
-        data.set_bytes(INOA_SCRIPT + dream_signs::SCRIPT_BYTES, dream_signs::KLINE_SCRIPT.data(), dream_signs::SCRIPT_BYTES);
+        write_sign(data, INOA_ENTITY_END + F_SHIFT + ENTITY_BYTES * 2, 32, 104, 2, 0x88);
+        data.set_bytes(INOA_SCRIPT, dream_signs::WENDELL_SCRIPT.data(), dream_signs::WENDELL_SCRIPT.size());
+        data.set_bytes(INOA_SCRIPT + dream_signs::WENDELL_SCRIPT.size(),
+                       dream_signs::KLINE_SCRIPT.data(), dream_signs::KLINE_SCRIPT.size());
+        data.set_bytes(INOA_SCRIPT + dream_signs::WENDELL_SCRIPT.size() + dream_signs::KLINE_SCRIPT.size(),
+                       dream_signs::BONAIRE_SCRIPT.data(), dream_signs::BONAIRE_SCRIPT.size());
+        for(uint32_t at = INOA_SCRIPT + INOA_SCRIPT_BYTES; at < INOA_SHEET + TAIL_SHIFT; ++at)
+            data.set_byte(at, 0);
 
         data.set_long_le(INOA_SI + 0, 0x8D4 + F_SHIFT);
         data.set_long_le(INOA_SI + 4, 0xA40 + MID_SHIFT);
@@ -340,6 +371,8 @@ namespace
         RoomStrings strings(MAP_INOA_RANDOMIZER, data);
         strings.string(WENDELL_STRING) = dream_signs::WENDELL_TEXT;
         strings.string(KLINE_STRING) = dream_signs::KLINE_TEXT;
+        strings.string(BONAIRE_STRING) = dream_signs::BONAIRE_TEXT;
+        strings.string(BONAIRE_NEED_STRING) = dream_signs::BONAIRE_NEED_TEXT;
         strings.apply_on_data(data);
     }
 

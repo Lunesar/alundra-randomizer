@@ -30,10 +30,11 @@ namespace
     constexpr uint32_t ENTITY_END = 0x36ADCF4;
     constexpr uint32_t SHEET = 0x36B39C0;
     constexpr uint32_t STRINGS = INOA + 0x47A98;
-    constexpr uint32_t F_SHIFT = 4;
-    constexpr uint32_t MID_SHIFT = 44;
-    constexpr uint32_t TAIL_SHIFT = 96;
+    constexpr uint32_t F_SHIFT = 8;
+    constexpr uint32_t MID_SHIFT = 68;
+    constexpr uint32_t TAIL_SHIFT = 156;
     constexpr uint32_t SCRIPT = SHEET + MID_SHIFT;
+    constexpr uint32_t CODES = INOA_SI + 0x5C4;
 
     constexpr uint32_t C2 = 0x339000;
     constexpr uint32_t C2_END = 0x390800;
@@ -131,12 +132,19 @@ namespace
             0x00, 0x00, 0x33, 0x3B, 0x01, 0x40, 0xFE, 90, 104, 2,
             0x00, 0x00, 0x00, 0x00, 0x00, 0x87, 0x00, 0x00, 0x00, 0x00
         };
+        static constexpr uint8_t BONAIRE[] = {
+            0x00, 0x00, 0x33, 0x3B, 0x01, 0x40, 0xFE, 32, 104, 2,
+            0x00, 0x00, 0x00, 0x00, 0x00, 0x88, 0x00, 0x00, 0x00, 0x00
+        };
         for(size_t index = 0; index < sizeof(WENDELL); ++index)
             check(data.get_byte(ENTITY_END + F_SHIFT + static_cast<uint32_t>(index)) == WENDELL[index],
                   "Wendell's sign entity is wrong");
         for(size_t index = 0; index < sizeof(KLINE); ++index)
             check(data.get_byte(ENTITY_END + F_SHIFT + 20 + static_cast<uint32_t>(index)) == KLINE[index],
                   "Kline's sign entity is wrong");
+        for(size_t index = 0; index < sizeof(BONAIRE); ++index)
+            check(data.get_byte(ENTITY_END + F_SHIFT + 40 + static_cast<uint32_t>(index)) == BONAIRE[index],
+                  "Bonaire's sign entity is wrong");
         check(data.get_byte(ENTITY_END + MID_SHIFT + 2) == 0
               && data.get_byte(ENTITY_END + MID_SHIFT + 3) == 0,
               "The Inoa entity list no longer ends");
@@ -149,10 +157,27 @@ namespace
                     == dream_signs::KLINE_SCRIPT[index],
                   "Kline's script is wrong");
         }
-        check(data.get_word_le(F_INSERT) == 0x6170, "Wendell's script was not linked");
-        check(data.get_word_le(F_INSERT + 2) == 0x618A, "Kline's script was not linked");
+        for(size_t index = 0; index < dream_signs::BONAIRE_SCRIPT.size(); ++index)
+            check(data.get_byte(SCRIPT + dream_signs::SCRIPT_BYTES * 2 + static_cast<uint32_t>(index))
+                    == dream_signs::BONAIRE_SCRIPT[index],
+                  "Bonaire's script is wrong");
+        check(SCRIPT + dream_signs::SCRIPT_BYTES * 2 + dream_signs::BONAIRE_SCRIPT.size() == SHEET + TAIL_SHIFT,
+              "Bonaire's script does not end on the aligned sheet");
+        check(data.get_byte(F_INSERT + 6) == 0 && data.get_byte(F_INSERT + 7) == 0,
+              "The interact-slot alignment pad is not empty");
+        check(data.get_word_le(F_INSERT) == static_cast<uint16_t>(SCRIPT - CODES),
+              "Wendell's script was not linked");
+        check(data.get_word_le(F_INSERT + 2)
+                == static_cast<uint16_t>(SCRIPT + dream_signs::SCRIPT_BYTES - CODES),
+              "Kline's script was not linked");
+        check(data.get_word_le(F_INSERT + 4)
+                == static_cast<uint16_t>(SCRIPT + dream_signs::SCRIPT_BYTES * 2 - CODES),
+              "Bonaire's script was not linked");
         check(data.get_byte(SCRIPT + 23) == 4 && data.get_byte(SCRIPT + 24) == 0x49,
               "Wendell's warp is not the dream entry");
+        check(data.get_byte(SCRIPT + dream_signs::SCRIPT_BYTES * 2 + 6 + 23) == 4
+              && data.get_byte(SCRIPT + dream_signs::SCRIPT_BYTES * 2 + 6 + 24) == 0x49,
+              "Bonaire's warp is not the dream entry");
         check(data.get_byte(SCRIPT + 14) != 0x39, "A WaitDialog was inserted into the dream script");
 
         static constexpr uint8_t OLEN_SIGN[] = {
@@ -188,7 +213,7 @@ namespace
         allow(INOA + 16, 12);
         allow(INOA_SI, 12);
         allow(INOA_SI + 0x434, 8);
-        allow(F_INSERT, 4);
+        allow(F_INSERT, F_SHIFT);
         for(uint32_t index = 0; index < 257; ++index)
         {
             const uint32_t slot = INOA_SI + 0x30 + index * 4;
@@ -212,7 +237,7 @@ namespace
                 {
                     allow(INOA_SI + at, 2);
                     check(data.get_word_le(INOA_SI + at) == static_cast<uint16_t>(offset + F_SHIFT),
-                          "An Inoa script offset did not move by 4");
+                          "An Inoa script offset did not move with the interact insert");
                 }
             }
         }
@@ -227,19 +252,19 @@ namespace
         for(uint32_t address = F_INSERT + F_SHIFT; address < ENTITY_END + F_SHIFT; ++address)
         {
             check(data.get_byte(address) == before[address - F_SHIFT],
-                  "Inoa code or entity bytes did not slide by 4 at " + hex(address));
+                  "Inoa code or entity bytes did not slide with the interact insert at " + hex(address));
         }
         for(uint32_t address = ENTITY_END + MID_SHIFT; address < SCRIPT; ++address)
         {
             if(allowed[address])
                 continue;
             check(data.get_byte(address) == before[address - MID_SHIFT],
-                  "Inoa sprite info did not slide by 44 at " + hex(address));
+                  "Inoa sprite info did not slide with the entity insert at " + hex(address));
         }
         for(uint32_t address = SHEET + TAIL_SHIFT; address < STRINGS + TAIL_SHIFT; ++address)
         {
             check(data.get_byte(address) == before[address - TAIL_SHIFT],
-                  "Inoa sheet or scroll did not slide by 96 at " + hex(address));
+                  "Inoa sheet or scroll did not slide with the tail insert at " + hex(address));
         }
 
         const auto inoa_sprites = sprite_offsets(before, INOA_SI);
@@ -345,6 +370,10 @@ namespace
                 check(inoa[index] == dream_signs::WENDELL_TEXT, "Wendell's sign text is wrong");
             else if(index == 6)
                 check(inoa[index] == dream_signs::KLINE_TEXT, "Kline's sign text is wrong");
+            else if(index == 7)
+                check(inoa[index] == dream_signs::BONAIRE_TEXT, "Bonaire's sign text is wrong");
+            else if(index == 8)
+                check(inoa[index] == dream_signs::BONAIRE_NEED_TEXT, "Bonaire's refusal text is wrong");
             else
                 check(inoa[index] == inoa_before[index], "An unrelated Inoa string changed");
         }

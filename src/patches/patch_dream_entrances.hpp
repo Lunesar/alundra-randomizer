@@ -1,5 +1,6 @@
 #pragma once
 
+#include "../constants/item_codes.hpp"
 #include "../constants/map_codes.hpp"
 #include "game_patch.hpp"
 #include "yes_no_warp_script.hpp"
@@ -7,10 +8,10 @@
 #include <cstdint>
 
 /**
- * Yes/No warp scripts for the three dream entrances that need no items.
- * The format is yes_no_script::make. Byte 1 is the map-string index with
- * bit 7 set. The ChangeMap payload uses transition 4 and sound 0x49, the
- * vanilla dream entry, rather than the megalith fade.
+ * Yes/No warp scripts for the dream entrances. Byte 1 of a warp is the
+ * map-string index with bit 7 set. ChangeMap uses transition 4 and sound
+ * 0x49, the vanilla dream entry. A gated sign is yes_no_script::make_gated
+ * with that dream's items. The refusal is one ctrl-0 line.
  */
 namespace dream_signs
 {
@@ -19,14 +20,25 @@ namespace dream_signs
     constexpr uint8_t DREAM_TRANSITION = 4;
     constexpr uint8_t DREAM_SOUND = 0x49;
 
-    // Map string 5, 6, and 41. Bit 7 selects the map string table.
+    // Map strings 5, 6, and 41. Bit 7 selects the map string table.
     constexpr auto WENDELL_SCRIPT = yes_no_script::make(0x85, MAP_44, 6, 58, 4, DREAM_TRANSITION, DREAM_SOUND);
     constexpr auto KLINE_SCRIPT = yes_no_script::make(0x86, MAP_123, 10, 54, 3, DREAM_TRANSITION, DREAM_SOUND);
     constexpr auto OLEN_SCRIPT = yes_no_script::make(0xA9, MAP_362, 10, 16, 2, DREAM_TRANSITION, DREAM_SOUND);
 
+    // Map strings 7 and 8. The landing is the vanilla dream ChangeMap:
+    // map 41 at (6, 58), z 8.
+    constexpr int BONAIRE_STRING = 7;
+    constexpr int BONAIRE_NEED_STRING = 8;
+    constexpr auto BONAIRE_SCRIPT = yes_no_script::make_gated<ITEM_BOMB>(
+        static_cast<uint8_t>(0x80 | BONAIRE_STRING),
+        static_cast<uint8_t>(0x80 | BONAIRE_NEED_STRING),
+        MAP_41, 6, 58, 8, DREAM_TRANSITION, DREAM_SOUND);
+
     constexpr const char* WENDELL_TEXT = R"(\B\HReleaser, do you wish to enter\N\HWendell's Dream?\999\Y)";
     constexpr const char* KLINE_TEXT = R"(\B\HReleaser, do you wish to enter\N\HKline's Nightmare?\999\Y)";
     constexpr const char* OLEN_TEXT = R"(\B\HReleaser, do you wish to enter\N\HOlen's Nightmare?\999\Y)";
+    constexpr const char* BONAIRE_TEXT = R"(\B\HReleaser, do you wish to enter\N\HBonaire's Dream?\999\Y)";
+    constexpr const char* BONAIRE_NEED_TEXT = R"(\B\HReleaser, you are not yet ready,\N\Hthis challenge requires Bombs)";
 
     static_assert(WENDELL_SCRIPT.size() == SCRIPT_BYTES);
     static_assert(KLINE_SCRIPT.size() == SCRIPT_BYTES);
@@ -35,14 +47,23 @@ namespace dream_signs
     static_assert(KLINE_SCRIPT[17] == 0x53 && KLINE_SCRIPT[25] == 0xFF);
     static_assert(OLEN_SCRIPT[23] == DREAM_TRANSITION && OLEN_SCRIPT[24] == DREAM_SOUND);
     static_assert(WENDELL_SCRIPT[23] == DREAM_TRANSITION && KLINE_SCRIPT[23] == DREAM_TRANSITION);
+    static_assert(BONAIRE_SCRIPT.size() == 36);
+    static_assert(BONAIRE_SCRIPT[0] == 0x83 && BONAIRE_SCRIPT[1] == ITEM_BOMB && BONAIRE_SCRIPT[2] == 0x01);
+    static_assert(BONAIRE_SCRIPT[3] == 0x04 && BONAIRE_SCRIPT[4] == 0x1D && BONAIRE_SCRIPT[5] == 0x00);
+    static_assert(BONAIRE_SCRIPT[6] == 0x0D && BONAIRE_SCRIPT[7] == (0x80 | BONAIRE_STRING));
+    static_assert(BONAIRE_SCRIPT[6 + 22] == 8);
+    static_assert(BONAIRE_SCRIPT[6 + 23] == DREAM_TRANSITION && BONAIRE_SCRIPT[6 + 24] == DREAM_SOUND);
+    static_assert(BONAIRE_SCRIPT[32] == 0x0D && BONAIRE_SCRIPT[33] == (0x80 | BONAIRE_NEED_STRING));
+    static_assert(BONAIRE_SCRIPT[34] == 0x00 && BONAIRE_SCRIPT[35] == 0xFF);
 }
 
 /**
- * When Dream Sanity is on, a sign in front of Wendell's and Kline's houses
- * in Inoa, and the existing sign by Olen's house on Overworld C2, asks
- * whether to enter that dream. Yes uses the vanilla dream-entry warp. No
- * closes the box. Leaving a dream is still the vanilla completion warp.
- * With the option off, the maps stay as they were.
+ * When Dream Sanity is on, signs in front of Wendell's, Kline's, and
+ * Bonaire's houses in Inoa, and the existing sign by Olen's house on
+ * Overworld C2, ask whether to enter that dream. Bonaire also requires
+ * Bombs. Yes uses the vanilla dream-entry warp. No closes the box.
+ * Leaving a dream is still the vanilla completion warp. With the option
+ * off, the maps stay as they were.
  */
 class PatchDreamEntrances : public GamePatch
 {
