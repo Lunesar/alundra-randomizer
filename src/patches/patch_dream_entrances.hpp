@@ -55,13 +55,35 @@ namespace dream_signs
     static_assert(BONAIRE_SCRIPT[6 + 23] == DREAM_TRANSITION && BONAIRE_SCRIPT[6 + 24] == DREAM_SOUND);
     static_assert(BONAIRE_SCRIPT[32] == 0x0D && BONAIRE_SCRIPT[33] == (0x80 | BONAIRE_NEED_STRING));
     static_assert(BONAIRE_SCRIPT[34] == 0x00 && BONAIRE_SCRIPT[35] == 0xFF);
+
+    // Map strings 9 and 10. The landing is the vanilla dream ChangeMap:
+    // map 440 at (36, 59), z 4.
+    constexpr int MEIA_STRING = 9;
+    constexpr int MEIA_NEED_STRING = 10;
+    constexpr auto MEIA_SCRIPT = yes_no_script::make_gated<ITEM_MERMAN_BOOTS>(
+        static_cast<uint8_t>(0x80 | MEIA_STRING),
+        static_cast<uint8_t>(0x80 | MEIA_NEED_STRING),
+        MAP_440, 36, 59, 4, DREAM_TRANSITION, DREAM_SOUND);
+    constexpr const char* MEIA_TEXT = R"(\B\HReleaser, do you wish to enter\N\HMeia's Dream?\999\Y)";
+    constexpr const char* MEIA_NEED_TEXT = R"(\B\HReleaser, you are not yet ready,\N\Hthis challenge requires\N\Hthe Merman Boots)";
+
+    static_assert(MEIA_SCRIPT.size() == 36);
+    static_assert(MEIA_SCRIPT[0] == 0x83 && MEIA_SCRIPT[1] == ITEM_MERMAN_BOOTS && MEIA_SCRIPT[2] == 0x01);
+    static_assert(MEIA_SCRIPT[3] == 0x04 && MEIA_SCRIPT[4] == 0x1D && MEIA_SCRIPT[5] == 0x00);
+    static_assert(MEIA_SCRIPT[6] == 0x0D && MEIA_SCRIPT[7] == (0x80 | MEIA_STRING));
+    static_assert(MEIA_SCRIPT[6 + 18] == 0xB8 && MEIA_SCRIPT[6 + 19] == 0x01);
+    static_assert(MEIA_SCRIPT[6 + 20] == 36 && MEIA_SCRIPT[6 + 21] == 59 && MEIA_SCRIPT[6 + 22] == 4);
+    static_assert(MEIA_SCRIPT[6 + 23] == DREAM_TRANSITION && MEIA_SCRIPT[6 + 24] == DREAM_SOUND);
+    static_assert(MEIA_SCRIPT[32] == 0x0D && MEIA_SCRIPT[33] == (0x80 | MEIA_NEED_STRING));
+    static_assert(MEIA_SCRIPT[34] == 0x00 && MEIA_SCRIPT[35] == 0xFF);
 }
 
 /**
- * When Dream Sanity is on, signs in front of Wendell's, Kline's, and
- * Bonaire's houses in Inoa, and the existing sign by Olen's house on
- * Overworld C2, ask whether to enter that dream. Bonaire also requires
- * Bombs. Yes uses the vanilla dream-entry warp. No closes the box.
+ * When Dream Sanity is on, signs in front of Wendell's, Kline's,
+ * Bonaire's, and Myra's houses in Inoa, and the existing sign by Olen's
+ * house on Overworld C2, ask whether to enter that dream. Bonaire also
+ * requires Bombs. Meia also requires the Merman Boots. Yes uses the
+ * vanilla dream-entry warp. No closes the box.
  * Leaving a dream is still the vanilla completion warp. With the option
  * off, the maps stay as they were.
  */

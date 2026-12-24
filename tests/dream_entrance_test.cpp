@@ -31,8 +31,8 @@ namespace
     constexpr uint32_t SHEET = 0x36B39C0;
     constexpr uint32_t STRINGS = INOA + 0x47A98;
     constexpr uint32_t F_SHIFT = 8;
-    constexpr uint32_t MID_SHIFT = 68;
-    constexpr uint32_t TAIL_SHIFT = 156;
+    constexpr uint32_t MID_SHIFT = 88;
+    constexpr uint32_t TAIL_SHIFT = 212;
     constexpr uint32_t SCRIPT = SHEET + MID_SHIFT;
     constexpr uint32_t CODES = INOA_SI + 0x5C4;
 
@@ -136,6 +136,10 @@ namespace
             0x00, 0x00, 0x33, 0x3B, 0x01, 0x40, 0xFE, 32, 104, 2,
             0x00, 0x00, 0x00, 0x00, 0x00, 0x88, 0x00, 0x00, 0x00, 0x00
         };
+        static constexpr uint8_t MEIA[] = {
+            0x00, 0x00, 0x33, 0x3B, 0x01, 0x40, 0xFE, 54, 108, 2,
+            0x00, 0x00, 0x00, 0x00, 0x00, 0x89, 0x00, 0x00, 0x00, 0x00
+        };
         for(size_t index = 0; index < sizeof(WENDELL); ++index)
             check(data.get_byte(ENTITY_END + F_SHIFT + static_cast<uint32_t>(index)) == WENDELL[index],
                   "Wendell's sign entity is wrong");
@@ -145,6 +149,9 @@ namespace
         for(size_t index = 0; index < sizeof(BONAIRE); ++index)
             check(data.get_byte(ENTITY_END + F_SHIFT + 40 + static_cast<uint32_t>(index)) == BONAIRE[index],
                   "Bonaire's sign entity is wrong");
+        for(size_t index = 0; index < sizeof(MEIA); ++index)
+            check(data.get_byte(ENTITY_END + F_SHIFT + 60 + static_cast<uint32_t>(index)) == MEIA[index],
+                  "Meia's sign entity is wrong");
         check(data.get_byte(ENTITY_END + MID_SHIFT + 2) == 0
               && data.get_byte(ENTITY_END + MID_SHIFT + 3) == 0,
               "The Inoa entity list no longer ends");
@@ -161,10 +168,13 @@ namespace
             check(data.get_byte(SCRIPT + dream_signs::SCRIPT_BYTES * 2 + static_cast<uint32_t>(index))
                     == dream_signs::BONAIRE_SCRIPT[index],
                   "Bonaire's script is wrong");
-        check(SCRIPT + dream_signs::SCRIPT_BYTES * 2 + dream_signs::BONAIRE_SCRIPT.size() == SHEET + TAIL_SHIFT,
-              "Bonaire's script does not end on the aligned sheet");
-        check(data.get_byte(F_INSERT + 6) == 0 && data.get_byte(F_INSERT + 7) == 0,
-              "The interact-slot alignment pad is not empty");
+        const uint32_t meia_script = SCRIPT + dream_signs::SCRIPT_BYTES * 2
+            + static_cast<uint32_t>(dream_signs::BONAIRE_SCRIPT.size());
+        for(size_t index = 0; index < dream_signs::MEIA_SCRIPT.size(); ++index)
+            check(data.get_byte(meia_script + static_cast<uint32_t>(index)) == dream_signs::MEIA_SCRIPT[index],
+                  "Meia's script is wrong");
+        check(meia_script + dream_signs::MEIA_SCRIPT.size() == SHEET + TAIL_SHIFT,
+              "Meia's script does not end on the aligned sheet");
         check(data.get_word_le(F_INSERT) == static_cast<uint16_t>(SCRIPT - CODES),
               "Wendell's script was not linked");
         check(data.get_word_le(F_INSERT + 2)
@@ -173,11 +183,16 @@ namespace
         check(data.get_word_le(F_INSERT + 4)
                 == static_cast<uint16_t>(SCRIPT + dream_signs::SCRIPT_BYTES * 2 - CODES),
               "Bonaire's script was not linked");
+        check(data.get_word_le(F_INSERT + 6)
+                == static_cast<uint16_t>(meia_script - CODES),
+              "Meia's script was not linked");
         check(data.get_byte(SCRIPT + 23) == 4 && data.get_byte(SCRIPT + 24) == 0x49,
               "Wendell's warp is not the dream entry");
         check(data.get_byte(SCRIPT + dream_signs::SCRIPT_BYTES * 2 + 6 + 23) == 4
               && data.get_byte(SCRIPT + dream_signs::SCRIPT_BYTES * 2 + 6 + 24) == 0x49,
               "Bonaire's warp is not the dream entry");
+        check(data.get_byte(meia_script + 6 + 23) == 4 && data.get_byte(meia_script + 6 + 24) == 0x49,
+              "Meia's warp is not the dream entry");
         check(data.get_byte(SCRIPT + 14) != 0x39, "A WaitDialog was inserted into the dream script");
 
         static constexpr uint8_t OLEN_SIGN[] = {
@@ -374,6 +389,10 @@ namespace
                 check(inoa[index] == dream_signs::BONAIRE_TEXT, "Bonaire's sign text is wrong");
             else if(index == 8)
                 check(inoa[index] == dream_signs::BONAIRE_NEED_TEXT, "Bonaire's refusal text is wrong");
+            else if(index == 9)
+                check(inoa[index] == dream_signs::MEIA_TEXT, "Meia's sign text is wrong");
+            else if(index == 10)
+                check(inoa[index] == dream_signs::MEIA_NEED_TEXT, "Meia's refusal text is wrong");
             else
                 check(inoa[index] == inoa_before[index], "An unrelated Inoa string changed");
         }
