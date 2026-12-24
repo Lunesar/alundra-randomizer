@@ -3,7 +3,7 @@
 #include "../constants/map_codes.hpp"
 #include "../game/room_strings.hpp"
 #include "../tools/exception.hpp"
-#include "../tools/mips_tools.hpp"
+#include "yes_no_warp_script.hpp"
 
 #include <cstdint>
 #include <cstring>
@@ -15,7 +15,7 @@
  * Boots. A sign on that grass asks whether to return to Inoa. Yes warps
  * to Inoa at (20,20), z=10. No closes the dialog.
  *
- * The sign is a new entity. The 12-byte effect after the last retail entity
+ * The sign is a new entity. The 12-byte effect after the last vanilla entity
  * is copied forward with it. That insert, and the dialog script, fit in map
  * 3's zero tail, so the file does not grow and map 4 stays put. The script
  * sits in front of the sprite sheet: an event-code offset is a signed 16-bit
@@ -44,8 +44,8 @@ namespace
     constexpr uint32_t ENTITY_BYTES = 20;
     constexpr uint32_t EFFECT_BYTES = 12;
     constexpr uint32_t BODY_SHIFT = ENTITY_BYTES;
-    constexpr uint32_t SCRIPT_BYTES = 26;
-    // Retail sheet, scroll, and string offsets are 4-byte aligned. The string
+    constexpr uint32_t SCRIPT_BYTES = yes_no_script::BYTES;
+    // Vanilla sheet, scroll, and string offsets are 4-byte aligned. The string
     // table is read as halfwords, so an odd base faults while the map loads.
     constexpr uint32_t TAIL_SHIFT = (BODY_SHIFT + SCRIPT_BYTES + 3u) & ~3u;
     constexpr uint32_t SCRIPT_ABS = SHEET_ABS + BODY_SHIFT;
@@ -89,34 +89,23 @@ namespace
 
     // IfFalse at byte 14 jumps to End when the answer is No. Relative is
     // End minus that opcode. 0x83E7 is the flag "\999\Y" sets. Control byte 1
-    // is the conversation lock the retail yes/no scripts use. There is no
+    // is the conversation lock the vanilla yes/no scripts use. There is no
     // WaitDialog between the answer and ChangeMap. That call has to finish
     // the warp before the dialog closer clears the lock.
-    constexpr uint8_t SIGN_SCRIPT[] = {
-        0x0D, static_cast<uint8_t>(0x80 | SIGN_STRING), 0x01,
-        0x50, 0x04,
-        0x36, 0xE7, 0x83,
-        0x06, 0xE7, 0x83,
-        0x44,
-        0x51,
-        0x11,
-        0x04, 0x0B, 0x00,
-        0x53,
-        static_cast<uint8_t>(MAP_INOA_RANDOMIZER & 0xFF),
-        static_cast<uint8_t>(MAP_INOA_RANDOMIZER >> 8),
+    constexpr auto SIGN_SCRIPT = yes_no_script::make(
+        static_cast<uint8_t>(0x80 | SIGN_STRING),
+        MAP_INOA_RANDOMIZER,
         static_cast<uint8_t>(DEST_X),
         static_cast<uint8_t>(DEST_Y),
         DEST_Z,
         WARP_TRANSITION,
-        WARP_SOUND,
-        0xFF
-    };
-    static_assert(sizeof(SIGN_SCRIPT) == SCRIPT_BYTES);
+        WARP_SOUND);
+    static_assert(SIGN_SCRIPT.size() == SCRIPT_BYTES);
     static_assert(SIGN_SCRIPT[14] == 0x04);
-    static_assert(SIGN_SCRIPT[15] == sizeof(SIGN_SCRIPT) - 1 - 14);
+    static_assert(SIGN_SCRIPT[15] == SCRIPT_BYTES - 1 - 14);
     static_assert(SIGN_SCRIPT[16] == 0x00);
     static_assert(SIGN_SCRIPT[17] == 0x53);
-    static_assert(SIGN_SCRIPT[sizeof(SIGN_SCRIPT) - 1] == 0xFF);
+    static_assert(SIGN_SCRIPT[SCRIPT_BYTES - 1] == 0xFF);
 
     void expect_bytes(const BinaryFile& data, uint32_t address,
                       const uint8_t* expected, size_t size, const char* label)
@@ -140,7 +129,7 @@ namespace
         const int width = data.get_byte(block);
         const int height = data.get_byte(block + 1);
         if(width != 52 || height != 60)
-            throw RandomizerException("A3 escape warp found a map that is not the retail size.");
+            throw RandomizerException("A3 escape warp found a map that is not the vanilla size.");
         return block + 4 + 256 * 6;
     }
 
@@ -211,7 +200,7 @@ namespace
             ++moved;
         }
         if(moved != EXPECTED_SPRITES)
-            throw RandomizerException("A3 escape warp did not find the retail sprite records.");
+            throw RandomizerException("A3 escape warp did not find the vanilla sprite records.");
     }
 
     void write_sign(BinaryFile& data)
@@ -230,9 +219,9 @@ namespace
         data.set_bytes(ENTITY_END, sign, sizeof(sign));
 
         // F[1]. Index 0 means "no interact", so the sign uses slot 1 with the
-        // high bit set, the same way the retail overworld signs do.
+        // high bit set, the same way the vanilla overworld signs do.
         data.set_word_le(SI + 0x52C + 2, SCRIPT_OFFSET);
-        data.set_bytes(SCRIPT_ABS, SIGN_SCRIPT, sizeof(SIGN_SCRIPT));
+        data.set_bytes(SCRIPT_ABS, SIGN_SCRIPT.data(), SIGN_SCRIPT.size());
         for(uint32_t at = SCRIPT_ABS + SCRIPT_BYTES; at < SHEET_ABS + TAIL_SHIFT; ++at)
             data.set_byte(at, 0);
 
@@ -245,11 +234,11 @@ namespace
         strings.apply_on_data(data);
     }
 
-    void expect_retail_map(const BinaryFile& data)
+    void expect_vanilla_map(const BinaryFile& data)
     {
         if(data.get_long_le(MAP_TABLE + MAP_OVERWORLD_A3 * 4) != ROOM
            || data.get_long_le(MAP_TABLE + (MAP_OVERWORLD_A3 + 1) * 4) != MAP_END)
-            throw RandomizerException("A3 escape warp did not find retail map 3.");
+            throw RandomizerException("A3 escape warp did not find vanilla map 3.");
 
         expect_long(data, ROOM + 0, 0x1C, "the info offset");
         expect_long(data, ROOM + 4, 0x748, "the map block offset");
@@ -295,7 +284,7 @@ namespace
 
     void place_sign(BinaryFile& data)
     {
-        expect_retail_map(data);
+        expect_vanilla_map(data);
 
         uint8_t old_effect[EFFECT_BYTES];
         std::memcpy(old_effect, data.buffer_pointer() + ENTITY_END + 4, sizeof(old_effect));
@@ -310,179 +299,4 @@ namespace
 void PatchA3BehindMermanWarp::alter_datas_file(BinaryFile& data, const GameData&, const RandomizerWorld&)
 {
     place_sign(data);
-}
-
-namespace
-{
-    // The sign's interact script runs once, then the engine leaves it. Opcode
-    // 0x44 opens Yes/No on the first call and reads the choice on a later
-    // call, so the menu never completes. Map scripts are polled every frame.
-    // This hook runs that same poll on this sign only, while its dialog is up.
-    // The idle global-script block is not empty, so a pointer check alone
-    // would resume garbage during normal play.
-    constexpr uint32_t RUN_MAP_SCRIPTS_CALL = 0xEC6C;
-    constexpr uint32_t RUN_MAP_SCRIPTS_JAL = 0x0C00F416;
-    constexpr uint32_t RUN_MAP_SCRIPTS = 0x8003D058;
-    constexpr uint32_t RUN_SCRIPT = 0x80042BB8;
-    constexpr uint32_t CONTROL_WORD = 0x801F0060;
-    constexpr uint32_t DIALOG_STATE = 0x80106AFC;
-    constexpr uint32_t GLOBAL_SCRIPT = 0x80153340;
-    constexpr uint32_t PLAYER = 0x801AC6F8;
-    constexpr uint32_t RAM_END = 0x80200000;
-    constexpr uint32_t PLAYER_SCRIPT = 0x234;
-    constexpr uint32_t PLAYER_ACTOR = 0x230;
-    constexpr uint32_t PLAYER_SAVE = 0x220;
-    constexpr int SAVE_WORDS = 0x20;
-    constexpr int SCRIPT_WORDS = 0x0E;
-    constexpr int SCRIPT_WINDOW = 64;
-
-    void emit_word_copy(MipsCode& code, const char* loop, const char* done)
-    {
-        code.beq(reg_A2, reg_ZERO, done);
-        code.label_(loop);
-        code.lw(reg_T0, reg_A1, 0);
-        code.addiu(reg_A1, reg_A1, 4);
-        code.sw(reg_T0, reg_A0, 0);
-        code.addiu(reg_A0, reg_A0, 4);
-        code.addiu(reg_A2, reg_A2, static_cast<uint16_t>(-1));
-        code.bne(reg_A2, reg_ZERO, loop);
-        code.label_(done);
-    }
-
-    // The addiu is the load delay. A mismatch leaves this sign's script alone.
-    void emit_byte_is(MipsCode& code, uint16_t offset, uint8_t expected)
-    {
-        code.lbu(reg_V0, reg_T0, offset, false);
-        code.addiu(reg_V1, reg_ZERO, expected);
-        code.bne(reg_V0, reg_V1, "resume_done");
-    }
-
-    // s0 is the player. s1 is the global script block. The map-script poll
-    // runs before either is used.
-    void emit_prologue(MipsCode& code)
-    {
-        code.addiu(reg_SP, reg_SP, static_cast<uint16_t>(-0xA0));
-        code.sw(reg_RA, reg_SP, 0x9C);
-        code.sw(reg_S0, reg_SP, 0x98);
-        code.sw(reg_S1, reg_SP, 0x94);
-        code.jal(RUN_MAP_SCRIPTS);
-        code.set_(reg_S0, PLAYER);
-        code.set_(reg_S1, GLOBAL_SCRIPT);
-    }
-
-    // Dialog bit 0x4 stays set while the box is up. Control bit 0x10 is the
-    // conversation lock this sign's control byte sets. Either one means a
-    // dialog is in progress.
-    void emit_dialog_gate(MipsCode& code)
-    {
-        code.set_(reg_V0, DIALOG_STATE);
-        code.lw(reg_V0, reg_V0, 0);
-        code.andi(reg_V0, reg_V0, 0x04);
-        code.bne(reg_V0, reg_ZERO, "dialog_live");
-        code.set_(reg_V0, CONTROL_WORD);
-        code.lw(reg_V0, reg_V0, 0);
-        code.andi(reg_V0, reg_V0, 0x10);
-        code.beq(reg_V0, reg_ZERO, "resume_done");
-        code.label_("dialog_live");
-    }
-
-    // t0 is the script base and t1 is the PC. Signed compare: every address
-    // below 0x80000000 is greater than 0x80200000, and every address from
-    // 0x80200000 up is not less.
-    void emit_pointer_gate(MipsCode& code)
-    {
-        code.lw(reg_T0, reg_S1, 0, false);
-        code.lw(reg_T1, reg_S1, 4);
-        code.set_(reg_T2, RAM_END);
-        code.slt(reg_T3, reg_T0, reg_T2);
-        code.beq(reg_T3, reg_ZERO, "resume_done");
-        code.slt(reg_T3, reg_T1, reg_T2);
-        code.beq(reg_T3, reg_ZERO, "resume_done");
-        code.addiu(reg_T2, reg_T0, SCRIPT_WINDOW);
-        code.set_(reg_T3, RAM_END);
-        code.slt(reg_V0, reg_T2, reg_T3);
-        code.beq(reg_V0, reg_ZERO, "resume_done");
-        code.slt(reg_V0, reg_T0, reg_T1);
-        code.beq(reg_V0, reg_ZERO, "resume_done");
-        code.slt(reg_V0, reg_T1, reg_T2);
-        code.beq(reg_V0, reg_ZERO, "resume_done");
-    }
-
-    // Retail conversations fail this match and are not resumed. A finished
-    // script sits on 0xFF and is not started again.
-    void emit_script_match(MipsCode& code)
-    {
-        for(uint16_t index = 0; index < 8; ++index)
-            emit_byte_is(code, index, SIGN_SCRIPT[index]);
-        for(uint16_t index = 0; index < 8; ++index)
-            emit_byte_is(code, static_cast<uint16_t>(17 + index), SIGN_SCRIPT[17 + index]);
-
-        code.lbu(reg_V0, reg_T1, 0, false);
-        code.addiu(reg_V1, reg_ZERO, 0xFF);
-        code.beq(reg_V0, reg_V1, "resume_done");
-    }
-
-    // Mode 1 keeps a script whose base and PC are already set. The player's
-    // own script window is restored afterward.
-    void emit_resume_script(MipsCode& code)
-    {
-        code.addiu(reg_A0, reg_SP, 0x10);
-        code.addiu(reg_A1, reg_S0, PLAYER_SAVE);
-        code.addiu(reg_A2, reg_ZERO, SAVE_WORDS);
-        emit_word_copy(code, "save_loop", "save_done");
-
-        code.addiu(reg_A0, reg_S0, PLAYER_SCRIPT);
-        code.addu(reg_A1, reg_S1, reg_ZERO);
-        code.addiu(reg_A2, reg_ZERO, SCRIPT_WORDS);
-        emit_word_copy(code, "install_loop", "install_done");
-        code.sw(reg_S0, reg_S0, PLAYER_ACTOR);
-
-        code.addu(reg_A0, reg_S0, reg_ZERO);
-        code.addiu(reg_A1, reg_ZERO, 1);
-        code.jal(RUN_SCRIPT);
-
-        code.addu(reg_A0, reg_S1, reg_ZERO);
-        code.addiu(reg_A1, reg_S0, PLAYER_SCRIPT);
-        code.addiu(reg_A2, reg_ZERO, SCRIPT_WORDS);
-        emit_word_copy(code, "writeback_loop", "writeback_done");
-
-        code.addiu(reg_A0, reg_S0, PLAYER_SAVE);
-        code.addiu(reg_A1, reg_SP, 0x10);
-        code.addiu(reg_A2, reg_ZERO, SAVE_WORDS);
-        emit_word_copy(code, "restore_loop", "restore_done");
-    }
-
-    void emit_epilogue(MipsCode& code)
-    {
-        code.label_("resume_done");
-        code.lw(reg_RA, reg_SP, 0x9C);
-        code.lw(reg_S0, reg_SP, 0x98);
-        code.lw(reg_S1, reg_SP, 0x94, false);
-        code.addiu(reg_SP, reg_SP, 0xA0);
-        code.jr(reg_RA);
-    }
-
-    MipsCode build_resume_hook()
-    {
-        MipsCode code;
-        emit_prologue(code);
-        emit_dialog_gate(code);
-        emit_pointer_gate(code);
-        emit_script_match(code);
-        emit_resume_script(code);
-        emit_epilogue(code);
-        return code;
-    }
-}
-
-void PatchA3BehindMermanWarp::alter_exe_file(PsxExeFile& exe, const GameData&, const RandomizerWorld&)
-{
-    if(exe.get_long_le(RUN_MAP_SCRIPTS_CALL) != RUN_MAP_SCRIPTS_JAL)
-        throw RandomizerException("A3 sign resume hook did not find the map-script call.");
-
-    const MipsCode hook = build_resume_hook();
-    const uint32_t addr = exe.next_inject_address(static_cast<uint32_t>(hook.size()));
-    if(exe.inject_code(hook) != addr)
-        throw RandomizerException("A3 sign resume hook was injected at an unexpected address.");
-    exe.set_code(RUN_MAP_SCRIPTS_CALL, MipsCode().jal(addr));
 }

@@ -1,0 +1,470 @@
+#include <cstdint>
+#include <cstring>
+#include <filesystem>
+#include <iostream>
+#include <sstream>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+#include "../src/constants/map_codes.hpp"
+#include "../src/game/game_data.hpp"
+#include "../src/game/room_strings.hpp"
+#include "../src/model/randomizer_world.hpp"
+#include "../src/patches/patch_yes_no_resume.hpp"
+#include "../src/patches/patch_dream_entrances.hpp"
+#include "../src/patches/patch_remove_useless_cephas.hpp"
+#include "../src/tools/exception.hpp"
+#include "../src/tools/json.hpp"
+#include "../src/tools/psx_exe_file.hpp"
+
+namespace
+{
+    constexpr const char* DATAS_PATH = "/home/lunesar/aicode/alundra-dump/DATA/DATAS.BIN";
+    constexpr const char* EXE_PATH = "/home/lunesar/aicode/alundra-dump/ALUN_CD.EXE";
+
+    constexpr uint32_t INOA = 0x3689000;
+    constexpr uint32_t INOA_END = 0x36D1800;
+    constexpr uint32_t INOA_SI = 0x36AD2B8;
+    constexpr uint32_t F_INSERT = 0x36AD8AC;
+    constexpr uint32_t ENTITY_END = 0x36ADCF4;
+    constexpr uint32_t SHEET = 0x36B39C0;
+    constexpr uint32_t STRINGS = INOA + 0x47A98;
+    constexpr uint32_t F_SHIFT = 4;
+    constexpr uint32_t MID_SHIFT = 44;
+    constexpr uint32_t TAIL_SHIFT = 96;
+    constexpr uint32_t SCRIPT = SHEET + MID_SHIFT;
+
+    constexpr uint32_t C2 = 0x339000;
+    constexpr uint32_t C2_END = 0x390800;
+    constexpr uint32_t C2_SI = 0x364228;
+    constexpr uint32_t C2_INSERT = 0x366D40;
+    constexpr uint32_t C2_SHEET = C2 + 0x3EC3C;
+    constexpr uint32_t C2_STRINGS = C2 + 0x550D0;
+    constexpr uint32_t C2_SHIFT = 28;
+    constexpr uint32_t OLEN_ENTITY = 0x366D28;
+    constexpr uint32_t OLEN_OLD_SCRIPT = 0x366414;
+    constexpr uint32_t OLEN_SLOT = 0x364A8C;
+
+    void check(bool condition, const std::string& message)
+    {
+        if(!condition)
+            throw std::runtime_error(message);
+    }
+
+    std::string hex(uint32_t value)
+    {
+        std::ostringstream out;
+        out << std::hex << value;
+        return out.str();
+    }
+
+    uint32_t read_le(const std::vector<uint8_t>& bytes, uint32_t address)
+    {
+        return static_cast<uint32_t>(bytes[address])
+            | (static_cast<uint32_t>(bytes[address + 1]) << 8)
+            | (static_cast<uint32_t>(bytes[address + 2]) << 16)
+            | (static_cast<uint32_t>(bytes[address + 3]) << 24);
+    }
+
+    uint16_t read_le16(const std::vector<uint8_t>& bytes, uint32_t address)
+    {
+        return static_cast<uint16_t>(bytes[address]
+            | (static_cast<uint16_t>(bytes[address + 1]) << 8));
+    }
+
+    void check_outside_the_two_maps(const BinaryFile& data, const std::vector<uint8_t>& before)
+    {
+        check(data.size() == before.size(), "Dream entrances changed the file size");
+        auto same = [&](uint32_t begin, uint32_t end, const char* label)
+        {
+            if(std::memcmp(data.buffer_pointer() + begin, before.data() + begin, end - begin) != 0)
+            {
+                for(uint32_t address = begin; address < end; ++address)
+                {
+                    if(data.get_byte(address) != before[address])
+                        check(false, std::string(label) + " changed at " + hex(address));
+                }
+            }
+        };
+        same(0, C2, "Bytes before Overworld C2");
+        same(C2_END, INOA, "Bytes between Overworld C2 and Inoa");
+        same(INOA_END, static_cast<uint32_t>(data.size()), "Bytes after Inoa");
+    }
+
+    std::vector<uint32_t> sprite_offsets(const std::vector<uint8_t>& before, uint32_t si)
+    {
+        std::vector<uint32_t> offsets;
+        for(uint32_t index = 0; index < 257; ++index)
+        {
+            const uint32_t offset = read_le(before, si + 0x30 + index * 4);
+            if(offset != 0 && offset != 0xFFFFFFFFu)
+                offsets.push_back(offset);
+        }
+        return offsets;
+    }
+
+    void check_aligned_headers(const BinaryFile& data)
+    {
+        check(data.get_long_le(INOA + 16) == 0x2A9C0 + TAIL_SHIFT, "Inoa sheet offset was not moved");
+        check(data.get_long_le(INOA + 20) == 0x3F004 + TAIL_SHIFT, "Inoa scroll offset was not moved");
+        check(data.get_long_le(INOA + 24) == 0x47A98 + TAIL_SHIFT, "Inoa string offset was not moved");
+        check(data.get_long_le(INOA + 16) % 4 == 0, "Inoa sheet offset is not 4-byte aligned");
+        check(data.get_long_le(INOA + 20) % 4 == 0, "Inoa scroll offset is not 4-byte aligned");
+        check(data.get_long_le(INOA + 24) % 4 == 0, "Inoa string offset is not 4-byte aligned");
+
+        check(data.get_long_le(C2 + 16) == 0x3EC3C + C2_SHIFT, "C2 sheet offset was not moved");
+        check(data.get_long_le(C2 + 20) == 0x54FA0 + C2_SHIFT, "C2 scroll offset was not moved");
+        check(data.get_long_le(C2 + 24) == 0x550D0 + C2_SHIFT, "C2 string offset was not moved");
+        check(data.get_long_le(C2 + 16) % 4 == 0, "C2 sheet offset is not 4-byte aligned");
+        check(data.get_long_le(C2 + 20) % 4 == 0, "C2 scroll offset is not 4-byte aligned");
+        check(data.get_long_le(C2 + 24) % 4 == 0, "C2 string offset is not 4-byte aligned");
+    }
+
+    void check_signs_and_scripts(const BinaryFile& data)
+    {
+        static constexpr uint8_t WENDELL[] = {
+            0x00, 0x00, 0x33, 0x3B, 0x01, 0x40, 0xFE, 8, 66, 20,
+            0x00, 0x00, 0x00, 0x00, 0x00, 0x86, 0x00, 0x00, 0x00, 0x00
+        };
+        static constexpr uint8_t KLINE[] = {
+            0x00, 0x00, 0x33, 0x3B, 0x01, 0x40, 0xFE, 90, 104, 2,
+            0x00, 0x00, 0x00, 0x00, 0x00, 0x87, 0x00, 0x00, 0x00, 0x00
+        };
+        for(size_t index = 0; index < sizeof(WENDELL); ++index)
+            check(data.get_byte(ENTITY_END + F_SHIFT + static_cast<uint32_t>(index)) == WENDELL[index],
+                  "Wendell's sign entity is wrong");
+        for(size_t index = 0; index < sizeof(KLINE); ++index)
+            check(data.get_byte(ENTITY_END + F_SHIFT + 20 + static_cast<uint32_t>(index)) == KLINE[index],
+                  "Kline's sign entity is wrong");
+        check(data.get_byte(ENTITY_END + MID_SHIFT + 2) == 0
+              && data.get_byte(ENTITY_END + MID_SHIFT + 3) == 0,
+              "The Inoa entity list no longer ends");
+
+        for(size_t index = 0; index < dream_signs::SCRIPT_BYTES; ++index)
+        {
+            check(data.get_byte(SCRIPT + static_cast<uint32_t>(index)) == dream_signs::WENDELL_SCRIPT[index],
+                  "Wendell's script is wrong");
+            check(data.get_byte(SCRIPT + dream_signs::SCRIPT_BYTES + static_cast<uint32_t>(index))
+                    == dream_signs::KLINE_SCRIPT[index],
+                  "Kline's script is wrong");
+        }
+        check(data.get_word_le(F_INSERT) == 0x6170, "Wendell's script was not linked");
+        check(data.get_word_le(F_INSERT + 2) == 0x618A, "Kline's script was not linked");
+        check(data.get_byte(SCRIPT + 23) == 4 && data.get_byte(SCRIPT + 24) == 0x49,
+              "Wendell's warp is not the dream entry");
+        check(data.get_byte(SCRIPT + 14) != 0x39, "A WaitDialog was inserted into the dream script");
+
+        static constexpr uint8_t OLEN_SIGN[] = {
+            0x00, 0x00, 0x33, 0x3B, 0x01, 0x40, 0xFE, 0x0D, 0x32, 0x02,
+            0x00, 0x00, 0x00, 0x00, 0x00, 0x96, 0x00, 0x00, 0x00, 0x00
+        };
+        for(size_t index = 0; index < sizeof(OLEN_SIGN); ++index)
+            check(data.get_byte(OLEN_ENTITY + static_cast<uint32_t>(index)) == OLEN_SIGN[index],
+                  "Olen's sign entity moved");
+        static constexpr uint8_t OLD_SCRIPT[] = { 0x0D, 0x46, 0x00, 0xFF };
+        for(size_t index = 0; index < sizeof(OLD_SCRIPT); ++index)
+            check(data.get_byte(OLEN_OLD_SCRIPT + static_cast<uint32_t>(index)) == OLD_SCRIPT[index],
+                  "The vanilla Olen script was removed");
+        for(size_t index = 0; index < dream_signs::SCRIPT_BYTES; ++index)
+            check(data.get_byte(C2_INSERT + static_cast<uint32_t>(index)) == dream_signs::OLEN_SCRIPT[index],
+                  "Olen's script is wrong");
+        check(data.get_byte(C2_INSERT + 26) == 0 && data.get_byte(C2_INSERT + 27) == 0,
+              "The alignment pad after Olen's script is not empty");
+        check(data.get_word_le(OLEN_SLOT) == 0x23D0, "Olen's script was not linked");
+        check(data.get_byte(C2_INSERT + 23) == 4 && data.get_byte(C2_INSERT + 24) == 0x49,
+              "Olen's warp is not the dream entry");
+    }
+
+    void check_shifted_bytes(const BinaryFile& data, const std::vector<uint8_t>& before)
+    {
+        std::vector<bool> allowed(before.size(), false);
+        auto allow = [&](uint32_t address, uint32_t size)
+        {
+            for(uint32_t index = 0; index < size; ++index)
+                allowed[address + index] = true;
+        };
+
+        allow(INOA + 16, 12);
+        allow(INOA_SI, 12);
+        allow(INOA_SI + 0x434, 8);
+        allow(F_INSERT, 4);
+        for(uint32_t index = 0; index < 257; ++index)
+        {
+            const uint32_t slot = INOA_SI + 0x30 + index * 4;
+            const uint32_t offset = read_le(before, slot);
+            if(offset == 0 || offset == 0xFFFFFFFFu)
+                continue;
+            allow(slot, 4);
+            for(uint32_t word = 0; word < 4; ++word)
+                allow(INOA_SI + offset + MID_SHIFT + word * 4, 4);
+        }
+        constexpr uint32_t TABLE_RANGES[][2] = {
+            {0x5C4, 0x5C8}, {0x5C8, 0x5D8}, {0x5D8, 0x5E4},
+            {0x5E4, 0x5E6}, {0x5E6, 0x5E8}, {0x5E8, 0x5F4},
+        };
+        for(const auto& range : TABLE_RANGES)
+        {
+            for(uint32_t at = range[0]; at < range[1]; at += 2)
+            {
+                const uint16_t offset = read_le16(before, INOA_SI + at);
+                if(offset >= 0x30 && offset < 0x310)
+                {
+                    allow(INOA_SI + at, 2);
+                    check(data.get_word_le(INOA_SI + at) == static_cast<uint16_t>(offset + F_SHIFT),
+                          "An Inoa script offset did not move by 4");
+                }
+            }
+        }
+
+        for(uint32_t address = INOA; address < F_INSERT; ++address)
+        {
+            if(allowed[address])
+                continue;
+            check(data.get_byte(address) == before[address],
+                  "Inoa changed an unexpected byte at " + hex(address));
+        }
+        for(uint32_t address = F_INSERT + F_SHIFT; address < ENTITY_END + F_SHIFT; ++address)
+        {
+            check(data.get_byte(address) == before[address - F_SHIFT],
+                  "Inoa code or entity bytes did not slide by 4 at " + hex(address));
+        }
+        for(uint32_t address = ENTITY_END + MID_SHIFT; address < SCRIPT; ++address)
+        {
+            if(allowed[address])
+                continue;
+            check(data.get_byte(address) == before[address - MID_SHIFT],
+                  "Inoa sprite info did not slide by 44 at " + hex(address));
+        }
+        for(uint32_t address = SHEET + TAIL_SHIFT; address < STRINGS + TAIL_SHIFT; ++address)
+        {
+            check(data.get_byte(address) == before[address - TAIL_SHIFT],
+                  "Inoa sheet or scroll did not slide by 96 at " + hex(address));
+        }
+
+        const auto inoa_sprites = sprite_offsets(before, INOA_SI);
+        check(inoa_sprites.size() == 9, "Inoa sprite count changed");
+        for(uint32_t index = 0; index < 257; ++index)
+        {
+            const uint32_t slot = INOA_SI + 0x30 + index * 4;
+            const uint32_t offset = read_le(before, slot);
+            if(offset == 0 || offset == 0xFFFFFFFFu)
+            {
+                check(data.get_long_le(slot) == offset, "An empty Inoa sprite slot changed");
+                continue;
+            }
+            check(data.get_long_le(slot) == offset + MID_SHIFT,
+                  "An Inoa sprite table entry did not follow the insert");
+        }
+        for(uint32_t offset : inoa_sprites)
+        {
+            for(uint32_t word = 0; word < 4; ++word)
+            {
+                const uint32_t at = INOA_SI + offset + MID_SHIFT + word * 4;
+                check(data.get_long_le(at) == read_le(before, INOA_SI + offset + word * 4) + MID_SHIFT,
+                      "An Inoa sprite pointer did not follow the insert");
+            }
+        }
+        check(data.get_long_le(INOA_SI + 0x434) == 0xAC8 + MID_SHIFT,
+              "The first Inoa effect animation did not follow the insert");
+        check(data.get_long_le(INOA_SI + 0x438) == 0xB1C + MID_SHIFT,
+              "The second Inoa effect animation did not follow the insert");
+        check(data.get_long_le(INOA_SI + 0x43C) == 0,
+              "The Inoa effect animation table lost its terminator");
+
+        allow(C2 + 16, 12);
+        allow(C2_SI + 4, 8);
+        allow(C2_SI + 0x434, 12);
+        allow(OLEN_SLOT, 2);
+        for(uint32_t index = 0; index < 257; ++index)
+        {
+            const uint32_t slot = C2_SI + 0x30 + index * 4;
+            const uint32_t offset = read_le(before, slot);
+            if(offset == 0 || offset == 0xFFFFFFFFu)
+                continue;
+            allow(slot, 4);
+            for(uint32_t word = 0; word < 4; ++word)
+                allow(C2_SI + offset + C2_SHIFT + word * 4, 4);
+        }
+        for(uint32_t address = C2; address < C2_INSERT; ++address)
+        {
+            if(allowed[address])
+                continue;
+            check(data.get_byte(address) == before[address],
+                  "Overworld C2 changed an unexpected byte at " + hex(address));
+        }
+        for(uint32_t address = C2_INSERT + C2_SHIFT; address < C2_STRINGS + C2_SHIFT; ++address)
+        {
+            if(allowed[address])
+                continue;
+            check(data.get_byte(address) == before[address - C2_SHIFT],
+                  "Overworld C2 did not slide by 28 at " + hex(address));
+        }
+        const auto c2_sprites = sprite_offsets(before, C2_SI);
+        check(c2_sprites.size() == 22, "Overworld C2 sprite count changed");
+        for(uint32_t index = 0; index < 257; ++index)
+        {
+            const uint32_t slot = C2_SI + 0x30 + index * 4;
+            const uint32_t offset = read_le(before, slot);
+            if(offset == 0 || offset == 0xFFFFFFFFu)
+            {
+                check(data.get_long_le(slot) == offset, "An empty C2 sprite slot changed");
+                continue;
+            }
+            check(data.get_long_le(slot) == offset + C2_SHIFT,
+                  "A C2 sprite table entry did not follow the insert");
+        }
+        for(uint32_t offset : c2_sprites)
+        {
+            for(uint32_t word = 0; word < 4; ++word)
+            {
+                const uint32_t at = C2_SI + offset + C2_SHIFT + word * 4;
+                check(data.get_long_le(at) == read_le(before, C2_SI + offset + word * 4) + C2_SHIFT,
+                      "A C2 sprite pointer did not follow the insert");
+            }
+        }
+        check(data.get_long_le(C2_SI + 0x434) == 0x2C18 + C2_SHIFT,
+              "The first C2 effect animation did not follow the insert");
+        check(data.get_long_le(C2_SI + 0x438) == 0x2F9C + C2_SHIFT,
+              "The second C2 effect animation did not follow the insert");
+        check(data.get_long_le(C2_SI + 0x43C) == 0x2FE4 + C2_SHIFT,
+              "The third C2 effect animation did not follow the insert");
+        check(data.get_long_le(C2_SI + 0x440) == 0,
+              "The C2 effect animation table lost its terminator");
+    }
+
+    void check_strings(const BinaryFile& data, const Json& inoa_before, const Json& c2_before)
+    {
+        const Json inoa = RoomStrings(MAP_INOA_RANDOMIZER, data).to_json();
+        const Json c2 = RoomStrings(MAP_OVERWORLD_C2, data).to_json();
+        check(inoa.size() == inoa_before.size(), "Inoa lost a string");
+        check(c2.size() == c2_before.size(), "Overworld C2 lost a string");
+        for(size_t index = 0; index < inoa_before.size(); ++index)
+        {
+            if(index == 5)
+                check(inoa[index] == dream_signs::WENDELL_TEXT, "Wendell's sign text is wrong");
+            else if(index == 6)
+                check(inoa[index] == dream_signs::KLINE_TEXT, "Kline's sign text is wrong");
+            else
+                check(inoa[index] == inoa_before[index], "An unrelated Inoa string changed");
+        }
+        for(size_t index = 0; index < c2_before.size(); ++index)
+        {
+            if(index == 41)
+                check(c2[index] == dream_signs::OLEN_TEXT, "Olen's sign text is wrong");
+            else
+                check(c2[index] == c2_before[index], "An unrelated Overworld C2 string changed");
+        }
+    }
+
+    void check_dream_entrances()
+    {
+        if(!std::filesystem::exists(DATAS_PATH))
+        {
+            std::cout << "DATAS.BIN missing; skipped the dream entrance check" << std::endl;
+            return;
+        }
+
+        const GameData game_data;
+        RandomizerWorld world(game_data);
+        BinaryFile data(DATAS_PATH);
+        const std::vector<uint8_t> before(data.begin(), data.end());
+        const Json inoa_before = RoomStrings(MAP_INOA_RANDOMIZER, data).to_json();
+        const Json c2_before = RoomStrings(MAP_OVERWORLD_C2, data).to_json();
+
+        PatchDreamEntrances(true).alter_datas_file(data, game_data, world);
+
+        check_outside_the_two_maps(data, before);
+        check_aligned_headers(data);
+        check_signs_and_scripts(data);
+        check_shifted_bytes(data, before);
+        check_strings(data, inoa_before, c2_before);
+
+        bool rejected = false;
+        try
+        {
+            PatchDreamEntrances(true).alter_datas_file(data, game_data, world);
+        }
+        catch(const RandomizerException&)
+        {
+            rejected = true;
+        }
+        check(rejected, "A second apply did not reject the already patched file");
+    }
+
+    void check_option_off_changes_nothing()
+    {
+        if(!std::filesystem::exists(DATAS_PATH))
+            return;
+
+        const GameData game_data;
+        RandomizerWorld world(game_data);
+        BinaryFile data(DATAS_PATH);
+        const std::vector<uint8_t> before(data.begin(), data.end());
+        PatchDreamEntrances(false).alter_datas_file(data, game_data, world);
+        check(std::memcmp(data.buffer_pointer(), before.data(), before.size()) == 0,
+              "Dream Sanity off changed DATAS.BIN");
+    }
+
+    void check_after_cephas()
+    {
+        if(!std::filesystem::exists(DATAS_PATH))
+            return;
+
+        const GameData game_data;
+        RandomizerWorld world(game_data);
+        BinaryFile data(DATAS_PATH);
+        const std::vector<uint8_t> sign(data.buffer_pointer() + OLEN_ENTITY,
+                                        data.buffer_pointer() + OLEN_ENTITY + 20);
+        PatchRemoveUselessCephas().alter_datas_file(data, game_data, world);
+        PatchDreamEntrances(true).alter_datas_file(data, game_data, world);
+
+        check(data.size() == std::filesystem::file_size(DATAS_PATH), "Cephas plus dream entrances changed the file size");
+        check_aligned_headers(data);
+        check(RoomStrings(MAP_OVERWORLD_C2, data).string(41) == dream_signs::OLEN_TEXT,
+              "Olen's sign text is missing after Cephas");
+        check(data.get_word_le(OLEN_SLOT) == 0x23D0, "Olen's script was not linked after Cephas");
+        check(std::memcmp(data.buffer_pointer() + OLEN_ENTITY, sign.data(), sign.size()) == 0,
+              "Olen's sign entity moved after Cephas");
+    }
+
+    void check_resume_hook_still_installs()
+    {
+        if(!std::filesystem::exists(EXE_PATH))
+        {
+            std::cout << "ALUN_CD.EXE missing; skipped the dream resume hook check" << std::endl;
+            return;
+        }
+
+        const GameData game_data;
+        RandomizerWorld world(game_data);
+        PsxExeFile exe(EXE_PATH);
+        check(exe.get_long_le(0xEC6C) == 0x0C00F416, "The map-script call is not the vanilla jal");
+        PatchYesNoResume().alter_exe_file(exe, game_data, world);
+        const uint32_t word = exe.get_long_le(0xEC6C);
+        check((word >> 26) == 3, "The map-script call was not replaced with a jal");
+        const uint32_t target = 0x80000000u | ((word & 0x03FFFFFFu) << 2);
+        check((target & 3u) == 0, "The sign resume hook is not word-aligned");
+        check(target < 0x80020000u, "The sign resume hook was not injected below the vanilla code");
+        check(target >= 0x80018000u, "The sign resume hook landed outside the inject area");
+    }
+}
+
+int main()
+{
+    try
+    {
+        check_dream_entrances();
+        check_option_off_changes_nothing();
+        check_after_cephas();
+        check_resume_hook_still_installs();
+    }
+    catch(const std::exception& error)
+    {
+        std::cerr << error.what() << std::endl;
+        return 1;
+    }
+
+    std::cout << "Dream entrance tests passed" << std::endl;
+    return 0;
+}

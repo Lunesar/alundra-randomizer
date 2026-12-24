@@ -113,6 +113,11 @@ set(SOURCES
         "src/patches/patch_magyscar_pit.cpp"
         "src/patches/patch_a3_behind_merman_warp.hpp"
         "src/patches/patch_a3_behind_merman_warp.cpp"
+        "src/patches/yes_no_warp_script.hpp"
+        "src/patches/patch_yes_no_resume.hpp"
+        "src/patches/patch_yes_no_resume.cpp"
+        "src/patches/patch_dream_entrances.hpp"
+        "src/patches/patch_dream_entrances.cpp"
         "src/patches/patch_set_king_snow_death_count.hpp"
         "src/patches/patch_remove_items_fanfare.hpp"
         "src/patches/patch_fix_wrong_map_transitions.hpp"
@@ -192,7 +197,8 @@ foreach(test IN ITEMS
         shoulder_equipment_option_test
         shopsanity_option_test
         dreamsanity_option_test
-        softlock_entrance_test)
+        softlock_entrance_test
+        dream_entrance_test)
     add_executable(${test} tests/${test}.cpp)
     target_link_libraries(${test} PRIVATE randomizer)
 endforeach()

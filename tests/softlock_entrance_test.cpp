@@ -16,6 +16,7 @@
 #include "../src/tools/json.hpp"
 #include "../src/model/randomizer_world.hpp"
 #include "../src/patches/patch_a3_behind_merman_warp.hpp"
+#include "../src/patches/patch_yes_no_resume.hpp"
 #include "../src/patches/patch_magyscar_pit.hpp"
 #include "../src/patches/patch_remove_cutscenes.hpp"
 #include "../src/patches/patch_softlock_entrances.hpp"
@@ -1233,7 +1234,7 @@ namespace
         RandomizerWorld world(game_data);
         PsxExeFile exe(EXE_PATH);
         check(exe.get_long_le(CALL) == RETAIL_JAL, "The map-script call is not the retail jal");
-        PatchA3BehindMermanWarp().alter_exe_file(exe, game_data, world);
+        PatchYesNoResume().alter_exe_file(exe, game_data, world);
         const uint32_t word = exe.get_long_le(CALL);
         check((word >> 26) == 3, "The map-script call was not replaced with a jal");
         const uint32_t target = 0x80000000u | ((word & 0x03FFFFFFu) << 2);
