@@ -76,14 +76,43 @@ namespace dream_signs
     static_assert(MEIA_SCRIPT[6 + 23] == DREAM_TRANSITION && MEIA_SCRIPT[6 + 24] == DREAM_SOUND);
     static_assert(MEIA_SCRIPT[32] == 0x0D && MEIA_SCRIPT[33] == (0x80 | MEIA_NEED_STRING));
     static_assert(MEIA_SCRIPT[34] == 0x00 && MEIA_SCRIPT[35] == 0xFF);
+
+    // Map strings 11 and 12. The landing is the vanilla dream ChangeMap:
+    // map 100 at (5, 54), z 1. The checks are Bombs, the Iron Flail, and
+    // the Hunter's Bow. A later flail or bow tier leaves the base tier in
+    // the bag, so the base ids are the check.
+    constexpr int GILES_STRING = 11;
+    constexpr int GILES_NEED_STRING = 12;
+    constexpr auto GILES_SCRIPT = yes_no_script::make_gated<ITEM_BOMB, ITEM_IRON_FLAIL, ITEM_HUNTERS_BOW>(
+        static_cast<uint8_t>(0x80 | GILES_STRING),
+        static_cast<uint8_t>(0x80 | GILES_NEED_STRING),
+        MAP_100, 5, 54, 1, DREAM_TRANSITION, DREAM_SOUND);
+    constexpr const char* GILES_TEXT = R"(\B\HReleaser, do you wish to enter\N\HGiles's Dream?\999\Y)";
+    constexpr const char* GILES_NEED_TEXT =
+        R"(\B\HReleaser, you are not yet ready,\N\Hthis challenge requires Bombs,\N\Hthe Flail, and the Bow.)";
+
+    static_assert(GILES_SCRIPT.size() == 48);
+    static_assert(GILES_SCRIPT[0] == 0x83 && GILES_SCRIPT[1] == ITEM_BOMB && GILES_SCRIPT[2] == 0x01);
+    static_assert(GILES_SCRIPT[3] == 0x04 && GILES_SCRIPT[4] == 0x29 && GILES_SCRIPT[5] == 0x00);
+    static_assert(GILES_SCRIPT[6] == 0x83 && GILES_SCRIPT[7] == ITEM_IRON_FLAIL);
+    static_assert(GILES_SCRIPT[9] == 0x04 && GILES_SCRIPT[10] == 0x23 && GILES_SCRIPT[11] == 0x00);
+    static_assert(GILES_SCRIPT[12] == 0x83 && GILES_SCRIPT[13] == ITEM_HUNTERS_BOW);
+    static_assert(GILES_SCRIPT[15] == 0x04 && GILES_SCRIPT[16] == 0x1D && GILES_SCRIPT[17] == 0x00);
+    static_assert(GILES_SCRIPT[18] == 0x0D && GILES_SCRIPT[19] == (0x80 | GILES_STRING));
+    static_assert(GILES_SCRIPT[18 + 18] == 0x64 && GILES_SCRIPT[18 + 19] == 0x00);
+    static_assert(GILES_SCRIPT[18 + 20] == 5 && GILES_SCRIPT[18 + 21] == 54 && GILES_SCRIPT[18 + 22] == 1);
+    static_assert(GILES_SCRIPT[18 + 23] == DREAM_TRANSITION && GILES_SCRIPT[18 + 24] == DREAM_SOUND);
+    static_assert(GILES_SCRIPT[44] == 0x0D && GILES_SCRIPT[45] == (0x80 | GILES_NEED_STRING));
+    static_assert(GILES_SCRIPT[46] == 0x00 && GILES_SCRIPT[47] == 0xFF);
 }
 
 /**
  * When Dream Sanity is on, signs in front of Wendell's, Kline's,
- * Bonaire's, and Myra's houses in Inoa, and the existing sign by Olen's
- * house on Overworld C2, ask whether to enter that dream. Bonaire also
- * requires Bombs. Meia also requires the Merman Boots. Yes uses the
- * vanilla dream-entry warp. No closes the box.
+ * Bonaire's, Myra's, and Giles's houses in Inoa, and the existing sign
+ * by Olen's house on Overworld C2, ask whether to enter that dream.
+ * Bonaire also requires Bombs. Meia also requires the Merman Boots.
+ * Giles also requires Bombs, the Iron Flail, and the Hunter's Bow. Yes
+ * uses the vanilla dream-entry warp. No closes the box.
  * Leaving a dream is still the vanilla completion warp. With the option
  * off, the maps stay as they were.
  */
