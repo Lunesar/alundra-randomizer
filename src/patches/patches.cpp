@@ -22,7 +22,7 @@
 #include "patch_magyscar_pit.hpp"
 #include "patch_a3_behind_merman_warp.hpp"
 #include "patch_yes_no_resume.hpp"
-#include "patch_dream_entrances.hpp"
+#include "patch_dreams.hpp"
 #include "patch_set_king_snow_death_count.hpp"
 #include "patch_remove_items_fanfare.hpp"
 #include "patch_fix_wrong_map_transitions.hpp"
@@ -75,7 +75,7 @@ void apply_randomizer_patches(BinaryFile& data, PsxExeFile& exe,
     patches.emplace_back(std::make_unique<PatchMagyscarPit>());
     patches.emplace_back(std::make_unique<PatchYesNoResume>());
     patches.emplace_back(std::make_unique<PatchA3BehindMermanWarp>());
-    patches.emplace_back(std::make_unique<PatchDreamEntrances>(options.dreamsanity()));
+    patches.emplace_back(std::make_unique<PatchDreams>(options.dreamsanity()));
     patches.emplace_back(std::make_unique<PatchSetKingSnowDeathCount>(options.king_snow_death_count()));
     patches.emplace_back(std::make_unique<PatchRemoveItemsFanfare>());
     patches.emplace_back(std::make_unique<PatchFixItemNamesInTextboxes>());

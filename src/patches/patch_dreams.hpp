@@ -167,15 +167,18 @@ namespace dream_signs
  * also requires the Fire Wand. Yes uses the vanilla dream-entry warp.
  * No closes the box.
  * Olen's nightmare warps back to the path by his sign when the timer
- * ends. Wendell's dream warps to Inoa after the boss, on the tile the
- * A3 sign uses, and a later visit warps out on that same boss tile.
- * The other dreams still use their vanilla completion warps. With the
- * option off, the maps stay as they were.
+ * ends. The other seven dreams warp to Inoa, on the tile the A3 sign
+ * uses, once the dream is cleared. Kline, Bonaire, Giles, and Nestus
+ * record a spare boss bit and a later visit warps out at the boss
+ * without the fight. Meia and Elene do not: Meia has no boss, and
+ * Elene's clear is the talk after the four eyes. None of the exits
+ * set a flag the town reads, and none warp to the vanilla house.
+ * With the option off, the maps stay as they were.
  */
-class PatchDreamEntrances : public GamePatch
+class PatchDreams : public GamePatch
 {
 public:
-    explicit PatchDreamEntrances(bool enabled) : _enabled(enabled) {}
+    explicit PatchDreams(bool enabled) : _enabled(enabled) {}
 
     void alter_datas_file(BinaryFile& data, const GameData& game_data, const RandomizerWorld& world) override;
 

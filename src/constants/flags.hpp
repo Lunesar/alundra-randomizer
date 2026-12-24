@@ -135,13 +135,24 @@ constexpr Flag FLAG_OLENS_NIGHTMARE_FALCON = Flag(0xD414, 3);
 // this chest its own bit. The left chest keeps 0x0428. New game leaves this clear.
 constexpr Flag FLAG_ELENES_DREAM_FIRE_COLUMN_RIGHT = Flag(0xD414, 5);
 
-// Event code 0x0667. Wendell's dream, map 44, once the boss is gone.
-// PatchDreamEntrances sets it, then warps to Inoa. A later visit that
-// reaches the boss tile warps out without the fight. New game leaves it
-// clear. Nothing else reads or writes the bit. 0x0663 is the vanilla
-// completion bit on the same byte. The Inoa well (map 475) reads 0x0663
-// to choose a story line, so the dream exit does not set that one.
+// Spare boss-beaten bits. PatchDreams sets the bit when that
+// dream's boss is cleared, then warps to Inoa. A later visit that
+// reaches the boss warps out without the fight. New game leaves the
+// bits clear. Nothing else reads or writes them.
+//
+// 0x0667 is Wendell, map 44. 0x0663 is the vanilla completion bit on
+// the same byte. The Inoa well (map 475) reads 0x0663 to choose a
+// story line, so the dream exit leaves 0x0663 clear.
+//
+// 0x066A–0x066D are Kline, Bonaire, Giles, and Nestus. 0x0668 and
+// 0x0669 are the other live bits on that byte and stay as they are.
+// Meia and Elene have no beaten bit: Meia has no boss, and Elene's
+// clear is the talk after the four eyes.
 constexpr Flag FLAG_WENDELLS_DREAM_BOSS = Flag(0xD400, 7);
+constexpr Flag FLAG_KLINES_DREAM_BOSS = Flag(0xD401, 2);
+constexpr Flag FLAG_BONAIRES_DREAM_BOSS = Flag(0xD401, 3);
+constexpr Flag FLAG_GILES_DREAM_BOSS = Flag(0xD401, 4);
+constexpr Flag FLAG_NESTUS_DREAM_BOSS = Flag(0xD401, 5);
 
 // Speaker lines that had no permanent bit of their own. PatchApplyHintText
 // sets each one when that line has been dismissed. New game leaves them clear.

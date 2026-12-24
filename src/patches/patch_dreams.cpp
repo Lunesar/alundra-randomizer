@@ -1,4 +1,4 @@
-#include "patch_dream_entrances.hpp"
+#include "patch_dreams.hpp"
 
 #include "../constants/flags.hpp"
 #include "../constants/map_codes.hpp"
@@ -53,6 +53,8 @@
  * Wendell's dream still fights its boss the first time. The ending
  * cutscene and the warp to his house are replaced by a warp to Inoa.
  * The vanilla completion flag is not set, because the Inoa well reads it.
+ * Kline, Bonaire, Giles, Meia, Elene, and Nestus do the same in place:
+ * the clear warps to Inoa, and no town flag is written.
  */
 namespace
 {
@@ -518,6 +520,36 @@ namespace
         retarget_olen(data);
     }
 
+    void put_rel(uint8_t* at, int32_t relative)
+    {
+        if(relative < -32768 || relative > 32767)
+            throw RandomizerException("A dream exit branch does not fit in a script offset.");
+        const auto encoded = static_cast<uint16_t>(relative);
+        at[0] = static_cast<uint8_t>(encoded & 0xFF);
+        at[1] = static_cast<uint8_t>(encoded >> 8);
+    }
+
+    void write_flag(uint8_t* at, uint8_t opcode, uint16_t flag)
+    {
+        at[0] = opcode;
+        at[1] = static_cast<uint8_t>(flag & 0xFF);
+        at[2] = static_cast<uint8_t>((flag >> 8) & 0xFF);
+    }
+
+    // ChangeMap to Inoa at (20, 20), z 10. Transition 4 and sound 0x49
+    // are the dream animation. Eight bytes.
+    void write_inoa_warp(uint8_t* at)
+    {
+        at[0] = 0x53;
+        at[1] = static_cast<uint8_t>(MAP_INOA_RANDOMIZER & 0xFF);
+        at[2] = static_cast<uint8_t>((MAP_INOA_RANDOMIZER >> 8) & 0xFF);
+        at[3] = 20;
+        at[4] = 20;
+        at[5] = 10;
+        at[6] = dream_signs::DREAM_TRANSITION;
+        at[7] = dream_signs::DREAM_SOUND;
+    }
+
     // Map 362 script B[2] waits for the Murgg ambush, then waits 5 * 120
     // frames. That wait is the timer. The next 31 bytes take control, show
     // text 130, SetMapVariant Inoa 162 to 364, FlagOff 0x00CC, FlagOn
@@ -709,9 +741,363 @@ namespace
         data.set_bytes(GATE, gate, sizeof(gate));
         data.set_bytes(EXIT, leave, sizeof(leave));
     }
+
+    // Map 47 script B[1] runs on the boss rectangle (0, 0)–(19, 34).
+    // While 0x012B is on, the opening test jumps to End and the visit
+    // never warps, so a return trip would be stuck in the room. The
+    // clear sets 0x012B and ChangeMaps to map 196, his house. The house
+    // reads 0x012B. Flag 0x066B is spare. The opening test now reads
+    // 0x066B and jumps to the warp. The first visit still fights. A
+    // later visit warps on entering that rectangle. Maps 41 and 42 are
+    // not touched, and map 47 does not slide.
+    void leave_bonaires_dream(BinaryFile& data)
+    {
+        constexpr uint32_t GATE = 0xB91164;
+        constexpr uint32_t EXIT = 0xB911D7;
+        constexpr uint32_t EXIT_BYTES = 15;
+        const uint16_t BEATEN = FLAG_BONAIRES_DREAM_BOSS.event_code();
+        constexpr uint8_t GATE_BYTES[] = { 0x30, 0x2B, 0x01, 0x82, 0x00 };
+        constexpr uint8_t ENDING[] = {
+            0x05, 0x2B, 0x01,
+            0x37, 0x78,
+            0x53, 0xC4, 0x00, 0x06, 0x29, 0x01, 0x04, 0x49,
+            0x00, 0x00
+        };
+        static_assert(sizeof(GATE_BYTES) == 5);
+        static_assert(sizeof(ENDING) == EXIT_BYTES);
+        constexpr uint8_t SCRIPT_END[] = { 0xFF };
+        expect_bytes(data, GATE, GATE_BYTES, sizeof(GATE_BYTES), "Bonaire's boss flag test");
+        expect_bytes(data, EXIT, ENDING, sizeof(ENDING), "the vanilla Bonaire house warp");
+        expect_bytes(data, EXIT + EXIT_BYTES, SCRIPT_END, sizeof(SCRIPT_END), "the end of Bonaire's boss script");
+
+        uint8_t gate[sizeof(GATE_BYTES)];
+        write_flag(gate, 0x30, BEATEN);
+        put_rel(gate + 3, static_cast<int32_t>(EXIT) - static_cast<int32_t>(GATE));
+
+        uint8_t leave[EXIT_BYTES];
+        for(size_t index = 0; index < sizeof(leave); ++index)
+            leave[index] = 0x01;
+        write_flag(leave, 0x05, BEATEN);
+        leave[3] = 0x11;
+        write_inoa_warp(leave + 4);
+        leave[12] = 0xFF;
+
+        data.set_bytes(GATE, gate, sizeof(gate));
+        data.set_bytes(EXIT, leave, sizeof(leave));
+    }
+
+    // Map 107 script B[1] keeps entity 0, the boss, active. B[2] is the
+    // south tile. Stepping on it sets 0x011C and ChangeMaps to map 240,
+    // his house. The house is the only other reader of 0x011C. Flag
+    // 0x066C is spare. B[2] does not check that the boss is dead, and
+    // neither does the replacement: the tile is the clear.
+    //
+    // B[1] is 14 bytes. The flag test fits once the opening double pulse
+    // is a single Activate, using the spare byte after its End. The
+    // 240-frame pulse stays, so the fight still restarts the boss on
+    // that timer. When 0x066C is already on, B[1] destroys entity 0
+    // instead. The south tile then warps to Inoa without the fight.
+    void leave_giles_dream(BinaryFile& data)
+    {
+        constexpr uint32_t SPAWN = 0x1994630;
+        constexpr uint32_t SPAWN_BYTES = 15;
+        constexpr uint32_t EXIT = 0x199464C;
+        constexpr uint32_t EXIT_BYTES = 15;
+        const uint16_t BEATEN = FLAG_GILES_DREAM_BOSS.event_code();
+        constexpr uint32_t DESTROY_AT = 12;
+        constexpr uint32_t LOOP_AT = 9;
+        constexpr uint8_t SPAWNING[] = {
+            0x37, 0x0A,
+            0x2D, 0x00,
+            0x37, 0x1E,
+            0x2D, 0x00,
+            0x37, 0xF0,
+            0x02, 0xF6, 0xFF,
+            0xFF,
+            0x00
+        };
+        constexpr uint8_t ENDING[] = {
+            0x05, 0x1C, 0x01,
+            0x10,
+            0x1A, 0x00,
+            0x53, 0xF0, 0x00, 0x05, 0x2C, 0x01, 0x00, 0x00,
+            0x00
+        };
+        static_assert(sizeof(SPAWNING) == SPAWN_BYTES);
+        static_assert(sizeof(ENDING) == EXIT_BYTES);
+        static_assert(DESTROY_AT == 12);
+        static_assert(LOOP_AT + 3 == DESTROY_AT);
+        constexpr uint8_t SCRIPT_END[] = { 0xFF };
+        expect_bytes(data, SPAWN, SPAWNING, sizeof(SPAWNING), "Giles's boss spawn loop");
+        expect_bytes(data, EXIT, ENDING, sizeof(ENDING), "the vanilla Giles house warp");
+        expect_bytes(data, EXIT + EXIT_BYTES, SCRIPT_END, sizeof(SCRIPT_END), "the end of Giles's exit script");
+
+        uint8_t spawn[SPAWN_BYTES];
+        write_flag(spawn, 0x30, BEATEN);
+        put_rel(spawn + 3, static_cast<int32_t>(DESTROY_AT));
+        spawn[5] = 0x2D;
+        spawn[6] = 0x00;
+        spawn[7] = 0x37;
+        spawn[8] = 0xF0;
+        spawn[9] = 0x02;
+        put_rel(spawn + 10, -static_cast<int32_t>(LOOP_AT));
+        spawn[12] = 0x2E;
+        spawn[13] = 0x00;
+        spawn[14] = 0xFF;
+
+        uint8_t leave[EXIT_BYTES];
+        for(size_t index = 0; index < sizeof(leave); ++index)
+            leave[index] = 0x01;
+        write_flag(leave, 0x05, BEATEN);
+        leave[3] = 0x11;
+        write_inoa_warp(leave + 4);
+        leave[12] = 0xFF;
+
+        data.set_bytes(SPAWN, spawn, sizeof(spawn));
+        data.set_bytes(EXIT, leave, sizeof(leave));
+    }
+
+    // Map 109 script B[1] starts when Alundra enters the south rectangle
+    // (27, 34)–(49, 59). After fn 0 is gone, a cutscene waits on a tile,
+    // sets 0x0231, and ChangeMaps to map 147, the Great Tree. Map 147
+    // reads 0x0231. Flag 0x066D is spare.
+    //
+    // The opening LoadBgm and Break become a jump into that cutscene.
+    // The hole warps to Inoa if 0x066D is on, and otherwise replays those
+    // two instructions and returns to PlayMusic. The fight between them
+    // stays as it is. A later visit warps on entering the south
+    // rectangle. North of it stays reachable. The End at 0x1A0019B stays,
+    // and map 109 does not slide.
+    void leave_nestus_dream(BinaryFile& data)
+    {
+        constexpr uint32_t GATE = 0x1A0014C;
+        constexpr uint32_t MUSIC = 0x1A0014F;
+        constexpr uint32_t EXIT = 0x1A00163;
+        constexpr uint32_t EXIT_BYTES = 0x1A0019B - EXIT;
+        constexpr uint32_t CAVE_AT = 13;
+        const uint16_t BEATEN = FLAG_NESTUS_DREAM_BOSS.event_code();
+        constexpr uint8_t GATE_BYTES[] = { 0xA6, 0x00, 0x00 };
+        constexpr uint8_t MUSIC_BYTES[] = { 0xA7, 0x05, 0x01 };
+        constexpr uint8_t CUTSCENE[] = {
+            0x00,
+            0x78, 0x0B, 0x02, 0x00,
+            0x37, 0x3C,
+            0x00,
+            0x90, 0x00,
+            0x94, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xFF,
+            0x37, 0x3B,
+            0xBD, 0xAC, 0x00,
+            0x37, 0x64,
+            0x94, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0x3B, 0x25, 0x27, 0x2B, 0x2D, 0x01, 0x01,
+            0x04, 0xF8, 0xFF,
+            0x05, 0x31, 0x02,
+            0x53, 0x93, 0x00, 0x19, 0x2C, 0x02, 0x04, 0x49,
+            0x00
+        };
+        static_assert(sizeof(GATE_BYTES) == 3);
+        static_assert(sizeof(CUTSCENE) == EXIT_BYTES);
+        static_assert(EXIT_BYTES == 56);
+        static_assert(CAVE_AT == 13);
+        static_assert(MUSIC == GATE + sizeof(GATE_BYTES));
+        constexpr uint8_t SCRIPT_END[] = { 0xFF };
+        expect_bytes(data, GATE, GATE_BYTES, sizeof(GATE_BYTES), "Nestus's boss music load");
+        expect_bytes(data, MUSIC, MUSIC_BYTES, sizeof(MUSIC_BYTES), "Nestus's boss music");
+        expect_bytes(data, EXIT, CUTSCENE, sizeof(CUTSCENE), "the vanilla Nestus ending cutscene");
+        expect_bytes(data, EXIT + EXIT_BYTES, SCRIPT_END, sizeof(SCRIPT_END), "the end of Nestus's boss script");
+
+        uint8_t leave[EXIT_BYTES];
+        for(size_t index = 0; index < sizeof(leave); ++index)
+            leave[index] = 0x01;
+        write_flag(leave, 0x05, BEATEN);
+        leave[3] = 0x11;
+        write_inoa_warp(leave + 4);
+        leave[12] = 0xFF;
+        write_flag(leave + CAVE_AT, 0x30, BEATEN);
+        put_rel(leave + CAVE_AT + 3, -static_cast<int32_t>(CAVE_AT));
+        leave[CAVE_AT + 5] = 0xA6;
+        leave[CAVE_AT + 6] = 0x00;
+        leave[CAVE_AT + 7] = 0x00;
+        leave[CAVE_AT + 8] = 0x02;
+        put_rel(leave + CAVE_AT + 9,
+                static_cast<int32_t>(MUSIC) - static_cast<int32_t>(EXIT + CAVE_AT + 8));
+
+        uint8_t gate[sizeof(GATE_BYTES)];
+        gate[0] = 0x02;
+        put_rel(gate + 1, static_cast<int32_t>(EXIT + CAVE_AT) - static_cast<int32_t>(GATE));
+
+        data.set_bytes(GATE, gate, sizeof(gate));
+        data.set_bytes(EXIT, leave, sizeof(leave));
+    }
+
+    // Map 123 script B[1] waits on the boss tile, plays the intro, and
+    // fights until fn 6 is gone. The next 18 bytes are the ending:
+    // dialog 129 and ChangeMap to map 229, his house. The house sets
+    // 0x00FF, 0x0100, and 0x0101. None of that runs. Flag 0x066A is spare.
+    //
+    // The ending cannot also hold a copy of the area check. The flag
+    // test replaces the opening turn and the 130-frame pause, the bytes
+    // between LoseControl and PlayMusic. The first visit still loses
+    // control, loads the boss track from the spare after the warp's End,
+    // and plays it. The spawn and the fight after PlayMusic stay as they
+    // are. A later visit that reaches the same tile warps out. Map 123
+    // does not slide, and B[2] on the far side of the old End is left
+    // alone.
+    void leave_klines_nightmare(BinaryFile& data)
+    {
+        constexpr uint32_t LOSE = 0x1CA9803;
+        constexpr uint32_t GATE = 0x1CA9804;
+        constexpr uint32_t GATE_BYTES = 8;
+        constexpr uint32_t MUSIC = 0x1CA980C;
+        constexpr uint32_t EXIT = 0x1CA985D;
+        constexpr uint32_t EXIT_BYTES = 18;
+        constexpr uint32_t LEAVE_BYTES = 13;
+        const uint16_t BEATEN = FLAG_KLINES_DREAM_BOSS.event_code();
+        constexpr uint8_t LOSE_BYTE[] = { 0x10 };
+        constexpr uint8_t INTRO[] = {
+            0x5B, 0x81, 0x00, 0x10,
+            0xA6, 0x01,
+            0x37, 0x82
+        };
+        constexpr uint8_t PLAY[] = { 0xA7, 0x05, 0x00 };
+        constexpr uint8_t ENDING[] = {
+            0x37, 0x28,
+            0x10,
+            0x1A, 0x00,
+            0x0D, 0x81, 0x01,
+            0x39,
+            0x53, 0xE5, 0x00, 0x06, 0x29, 0x01, 0x04, 0x49,
+            0x00
+        };
+        static_assert(sizeof(INTRO) == GATE_BYTES);
+        static_assert(sizeof(ENDING) == EXIT_BYTES);
+        static_assert(MUSIC == GATE + GATE_BYTES);
+        static_assert(LEAVE_BYTES + 5 == EXIT_BYTES);
+        constexpr uint8_t SCRIPT_END[] = { 0xFF };
+        expect_bytes(data, LOSE, LOSE_BYTE, sizeof(LOSE_BYTE), "Kline's boss control lock");
+        expect_bytes(data, GATE, INTRO, sizeof(INTRO), "Kline's boss intro");
+        expect_bytes(data, MUSIC, PLAY, sizeof(PLAY), "Kline's boss music");
+        expect_bytes(data, EXIT, ENDING, sizeof(ENDING), "the vanilla Kline house warp");
+        expect_bytes(data, EXIT + EXIT_BYTES, SCRIPT_END, sizeof(SCRIPT_END), "the end of Kline's boss script");
+
+        uint8_t gate[GATE_BYTES];
+        write_flag(gate, 0x30, BEATEN);
+        put_rel(gate + 3, static_cast<int32_t>(EXIT) - static_cast<int32_t>(GATE));
+        gate[5] = 0x02;
+        put_rel(gate + 6, static_cast<int32_t>(EXIT + LEAVE_BYTES) - static_cast<int32_t>(GATE + 5));
+
+        uint8_t leave[EXIT_BYTES];
+        write_flag(leave, 0x05, BEATEN);
+        leave[3] = 0x11;
+        write_inoa_warp(leave + 4);
+        leave[12] = 0xFF;
+        leave[13] = 0xA6;
+        leave[14] = 0x01;
+        leave[15] = 0x02;
+        put_rel(leave + 16, static_cast<int32_t>(MUSIC) - static_cast<int32_t>(EXIT + 15));
+
+        data.set_bytes(GATE, gate, sizeof(gate));
+        data.set_bytes(EXIT, leave, sizeof(leave));
+    }
+
+    // Map 442 script B[6] is the clear: the last tile, then fn 0x12.
+    // It sets 0x0211, clears 0x067E, and ChangeMaps to map 393, Myra's
+    // house. 0x067E is FLAG_HUD_ALLOWED, so that FlagOff must not run.
+    // 0x0211 is only read inside this dream. Leaving it clear means a
+    // later visit has to satisfy the same tile again. There is no boss
+    // and no beaten flag.
+    //
+    // Map 440 script C[25] is a conversation on the hub the sign lands
+    // on. Its last FlagOn is 0x01E4, which the entry house and two town
+    // maps read. That instruction becomes Nop. Flag 0x020A, set on the
+    // previous line, is read only on map 440 and stays so a solved
+    // switch can stay solved.
+    void leave_meias_dream(BinaryFile& data)
+    {
+        constexpr uint32_t EXIT = 0x5FF7485;
+        constexpr uint32_t EXIT_BYTES = 18;
+        constexpr uint32_t STORY = 0x5F7E506;
+        constexpr uint8_t ENDING[] = {
+            0x10,
+            0x1A, 0x00,
+            0x05, 0x11, 0x02,
+            0x06, 0x7E, 0x06,
+            0x53, 0x89, 0x01, 0x24, 0x33, 0x01, 0x00, 0x00,
+            0x00
+        };
+        constexpr uint8_t STORY_ON[] = { 0x05, 0xE4, 0x01 };
+        constexpr uint8_t PUZZLE_ON[] = { 0x05, 0x0A, 0x02 };
+        constexpr uint8_t HIDE[] = { 0x19 };
+        static_assert(sizeof(ENDING) == EXIT_BYTES);
+        constexpr uint8_t SCRIPT_END[] = { 0xFF };
+        expect_bytes(data, EXIT, ENDING, sizeof(ENDING), "the vanilla Meia house warp");
+        expect_bytes(data, EXIT + EXIT_BYTES, SCRIPT_END, sizeof(SCRIPT_END), "the end of Meia's clear script");
+        expect_bytes(data, STORY - 3, PUZZLE_ON, sizeof(PUZZLE_ON), "Meia's puzzle flag");
+        expect_bytes(data, STORY, STORY_ON, sizeof(STORY_ON), "Meia's story flag");
+        expect_bytes(data, STORY + 3, HIDE, sizeof(HIDE), "Meia's conversation end");
+
+        uint8_t leave[EXIT_BYTES];
+        for(size_t index = 0; index < sizeof(leave); ++index)
+            leave[index] = 0x01;
+        leave[0] = 0x11;
+        write_inoa_warp(leave + 1);
+        leave[9] = 0xFF;
+
+        constexpr uint8_t NOPS[] = { 0x01, 0x01, 0x01 };
+        data.set_bytes(EXIT, leave, sizeof(leave));
+        data.set_bytes(STORY, NOPS, sizeof(NOPS));
+    }
+
+    // Each Hidden Eye arena, maps 435–438, ends its talk by setting
+    // 0x0048 and one element flag, then ChangeMap to map 270, Gustav's
+    // house. 0x0048 is read on that house. The element flags are read
+    // on maps 280 and 287. None of those are set. The talk stays, and
+    // then Alundra warps to Inoa. There is no beaten flag, so a later
+    // visit can fight the eyes again. These four tails are the only
+    // ChangeMap to map 270.
+    void leave_elenes_dream(BinaryFile& data)
+    {
+        struct Arena
+        {
+            uint32_t tail;
+            uint16_t element;
+            const char* label;
+        };
+        // Crystal colors, from the wing that portals into each arena.
+        // Purple is map 50, gold is map 51, blue is map 52, and dark
+        // yellow is the remaining wing, map 49.
+        constexpr Arena ARENAS[] = {
+            { 0x5E169A5, 0x006F, "the vanilla Elene dark yellow crystal warp" },
+            { 0x5E5FF25, 0x0071, "the vanilla Elene purple crystal warp" },
+            { 0x5EA9A69, 0x0070, "the vanilla Elene gold crystal warp" },
+            { 0x5EF303B, 0x006E, "the vanilla Elene blue crystal warp" },
+        };
+        constexpr uint32_t TAIL_BYTES = 15;
+        constexpr uint8_t SCRIPT_END[] = { 0xFF };
+
+        for(const Arena& arena : ARENAS)
+        {
+            uint8_t ending[TAIL_BYTES] = {
+                0x05, 0x48, 0x00,
+                0x05, static_cast<uint8_t>(arena.element & 0xFF), static_cast<uint8_t>(arena.element >> 8),
+                0x53, 0x0E, 0x01, 0x29, 0x32, 0x02, 0x04, 0x49,
+                0x00
+            };
+            expect_bytes(data, arena.tail, ending, sizeof(ending), arena.label);
+            expect_bytes(data, arena.tail + TAIL_BYTES, SCRIPT_END, sizeof(SCRIPT_END), "the end of an Elene arena script");
+
+            uint8_t leave[TAIL_BYTES];
+            for(size_t index = 0; index < sizeof(leave); ++index)
+                leave[index] = 0x01;
+            leave[0] = 0x11;
+            write_inoa_warp(leave + 1);
+            leave[9] = 0xFF;
+            data.set_bytes(arena.tail, leave, sizeof(leave));
+        }
+    }
 }
 
-void PatchDreamEntrances::alter_datas_file(BinaryFile& data, const GameData&, const RandomizerWorld&)
+void PatchDreams::alter_datas_file(BinaryFile& data, const GameData&, const RandomizerWorld&)
 {
     if(!_enabled)
         return;
@@ -720,4 +1106,10 @@ void PatchDreamEntrances::alter_datas_file(BinaryFile& data, const GameData&, co
     place_olen_script(data);
     leave_olens_nightmare(data);
     leave_wendells_dream(data);
+    leave_bonaires_dream(data);
+    leave_giles_dream(data);
+    leave_nestus_dream(data);
+    leave_klines_nightmare(data);
+    leave_meias_dream(data);
+    leave_elenes_dream(data);
 }

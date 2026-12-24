@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.21)
 
-project(alundra-randomizer VERSION 1.4.3 LANGUAGES CXX)
+project(alundra-randomizer VERSION 1.4.4 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -116,8 +116,8 @@ set(SOURCES
         "src/patches/yes_no_warp_script.hpp"
         "src/patches/patch_yes_no_resume.hpp"
         "src/patches/patch_yes_no_resume.cpp"
-        "src/patches/patch_dream_entrances.hpp"
-        "src/patches/patch_dream_entrances.cpp"
+        "src/patches/patch_dreams.hpp"
+        "src/patches/patch_dreams.cpp"
         "src/patches/patch_set_king_snow_death_count.hpp"
         "src/patches/patch_remove_items_fanfare.hpp"
         "src/patches/patch_fix_wrong_map_transitions.hpp"
@@ -198,7 +198,7 @@ foreach(test IN ITEMS
         shopsanity_option_test
         dreamsanity_option_test
         softlock_entrance_test
-        dream_entrance_test)
+        dreams_test)
     add_executable(${test} tests/${test}.cpp)
     target_link_libraries(${test} PRIVATE randomizer)
 endforeach()

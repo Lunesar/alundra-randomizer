@@ -13,7 +13,7 @@
 #include "../src/game/room_strings.hpp"
 #include "../src/model/randomizer_world.hpp"
 #include "../src/patches/patch_yes_no_resume.hpp"
-#include "../src/patches/patch_dream_entrances.hpp"
+#include "../src/patches/patch_dreams.hpp"
 #include "../src/patches/patch_remove_useless_cephas.hpp"
 #include "../src/tools/exception.hpp"
 #include "../src/tools/json.hpp"
@@ -56,6 +56,30 @@ namespace
     constexpr uint32_t WENDELL_EXIT = 0xB003CB;
     constexpr uint32_t WENDELL_EXIT_BYTES = 84;
     constexpr uint32_t WENDELL_END = WENDELL_EXIT + WENDELL_EXIT_BYTES;
+    constexpr uint32_t BONAIRE_GATE = 0xB91164;
+    constexpr uint32_t BONAIRE_GATE_BYTES = 5;
+    constexpr uint32_t BONAIRE_EXIT = 0xB911D7;
+    constexpr uint32_t BONAIRE_EXIT_BYTES = 15;
+    constexpr uint32_t GILES_SPAWN = 0x1994630;
+    constexpr uint32_t GILES_SPAWN_BYTES = 15;
+    constexpr uint32_t GILES_EXIT = 0x199464C;
+    constexpr uint32_t GILES_EXIT_BYTES = 15;
+    constexpr uint32_t NESTUS_GATE = 0x1A0014C;
+    constexpr uint32_t NESTUS_GATE_BYTES = 3;
+    constexpr uint32_t NESTUS_MUSIC = 0x1A0014F;
+    constexpr uint32_t NESTUS_EXIT = 0x1A00163;
+    constexpr uint32_t NESTUS_EXIT_BYTES = 56;
+    constexpr uint32_t KLINE_LOSE = 0x1CA9803;
+    constexpr uint32_t KLINE_GATE = 0x1CA9804;
+    constexpr uint32_t KLINE_GATE_BYTES = 8;
+    constexpr uint32_t KLINE_MUSIC = 0x1CA980C;
+    constexpr uint32_t KLINE_EXIT = 0x1CA985D;
+    constexpr uint32_t KLINE_EXIT_BYTES = 18;
+    constexpr uint32_t ELENE_TAILS[] = { 0x5E169A5, 0x5E5FF25, 0x5EA9A69, 0x5EF303B };
+    constexpr uint32_t ELENE_TAIL_BYTES = 15;
+    constexpr uint32_t MEIA_STORY = 0x5F7E506;
+    constexpr uint32_t MEIA_EXIT = 0x5FF7485;
+    constexpr uint32_t MEIA_EXIT_BYTES = 18;
 
     void check(bool condition, const std::string& message)
     {
@@ -84,11 +108,19 @@ namespace
             | (static_cast<uint16_t>(bytes[address + 1]) << 8));
     }
 
+    struct EditedSpan
+    {
+        uint32_t begin;
+        uint32_t end;
+    };
+
     void check_outside_the_two_maps(const BinaryFile& data, const std::vector<uint8_t>& before)
     {
-        check(data.size() == before.size(), "Dream entrances changed the file size");
+        check(data.size() == before.size(), "Dreams changed the file size");
         auto same = [&](uint32_t begin, uint32_t end, const char* label)
         {
+            if(begin == end)
+                return;
             if(std::memcmp(data.buffer_pointer() + begin, before.data() + begin, end - begin) != 0)
             {
                 for(uint32_t address = begin; address < end; ++address)
@@ -98,12 +130,50 @@ namespace
                 }
             }
         };
+        // In-place dream exits, in file order. The bytes between two spans
+        // stay vanilla, which is what keeps each boss fight intact.
+        const EditedSpan edited[] = {
+            { WENDELL_GATE, WENDELL_GATE + WENDELL_GATE_BYTES },
+            { WENDELL_EXIT, WENDELL_EXIT + WENDELL_EXIT_BYTES },
+            { BONAIRE_GATE, BONAIRE_GATE + BONAIRE_GATE_BYTES },
+            { BONAIRE_EXIT, BONAIRE_EXIT + BONAIRE_EXIT_BYTES },
+            { GILES_SPAWN, GILES_SPAWN + GILES_SPAWN_BYTES },
+            { GILES_EXIT, GILES_EXIT + GILES_EXIT_BYTES },
+            { NESTUS_GATE, NESTUS_GATE + NESTUS_GATE_BYTES },
+            { NESTUS_EXIT, NESTUS_EXIT + NESTUS_EXIT_BYTES },
+            { KLINE_GATE, KLINE_GATE + KLINE_GATE_BYTES },
+            { KLINE_EXIT, KLINE_EXIT + KLINE_EXIT_BYTES },
+            { OLEN_EXIT, OLEN_EXIT + OLEN_EXIT_BYTES },
+            { ELENE_TAILS[0], ELENE_TAILS[0] + ELENE_TAIL_BYTES },
+            { ELENE_TAILS[1], ELENE_TAILS[1] + ELENE_TAIL_BYTES },
+            { ELENE_TAILS[2], ELENE_TAILS[2] + ELENE_TAIL_BYTES },
+            { ELENE_TAILS[3], ELENE_TAILS[3] + ELENE_TAIL_BYTES },
+            { MEIA_STORY, MEIA_STORY + 3 },
+            { MEIA_EXIT, MEIA_EXIT + MEIA_EXIT_BYTES },
+        };
+        for(size_t index = 1; index < sizeof(edited) / sizeof(edited[0]); ++index)
+            check(edited[index - 1].end <= edited[index].begin, "Dream exit windows are out of order");
+
         same(0, C2, "Bytes before Overworld C2");
-        same(C2_END, WENDELL_GATE, "Bytes between Overworld C2 and Wendell's boss");
-        same(WENDELL_GATE + WENDELL_GATE_BYTES, WENDELL_EXIT, "Wendell's boss fight");
-        same(WENDELL_EXIT + WENDELL_EXIT_BYTES, INOA, "Bytes between Wendell's exit and Inoa");
-        same(INOA_END, OLEN_EXIT, "Bytes after Inoa");
-        same(OLEN_EXIT + OLEN_EXIT_BYTES, static_cast<uint32_t>(data.size()), "Bytes after Olen's exit");
+        uint32_t cursor = C2_END;
+        for(const EditedSpan& span : edited)
+        {
+            if(span.begin >= INOA)
+                break;
+            same(cursor, span.begin, "Bytes between dream exits");
+            cursor = span.end;
+        }
+        same(cursor, INOA, "Bytes between the last early dream exit and Inoa");
+
+        cursor = INOA_END;
+        for(const EditedSpan& span : edited)
+        {
+            if(span.end <= INOA_END)
+                continue;
+            same(cursor, span.begin, "Bytes between dream exits");
+            cursor = span.end;
+        }
+        same(cursor, static_cast<uint32_t>(data.size()), "Bytes after the last dream exit");
     }
 
     std::vector<uint32_t> sprite_offsets(const std::vector<uint8_t>& before, uint32_t si)
@@ -386,6 +456,198 @@ namespace
         }
     }
 
+    void check_inoa_warp(const BinaryFile& data, uint32_t at, const char* name)
+    {
+        check(data.get_byte(at) == 0x53, std::string(name) + " does not warp");
+        check(data.get_word_le(at + 1) == MAP_INOA_RANDOMIZER, std::string(name) + " warp is not Inoa");
+        check(data.get_byte(at + 3) == 20 && data.get_byte(at + 4) == 20 && data.get_byte(at + 5) == 10,
+              std::string(name) + " does not land at (20, 20)");
+        check(data.get_byte(at + 6) == dream_signs::DREAM_TRANSITION
+              && data.get_byte(at + 7) == dream_signs::DREAM_SOUND,
+              std::string(name) + " is not the dream animation");
+    }
+
+    void check_no_story(const BinaryFile& data, uint32_t begin, uint32_t end,
+                        const uint16_t* flags, size_t flag_count,
+                        const uint16_t* maps, size_t map_count,
+                        const char* name)
+    {
+        for(uint32_t address = begin; address + 2 < end; ++address)
+        {
+            const uint8_t op = data.get_byte(address);
+            check(op != 0x38, std::string(name) + " still swaps a map");
+            check(op != 0x0D, std::string(name) + " still shows an ending dialog");
+            if(op == 0x05 || op == 0x06 || op == 0x30 || op == 0x31)
+            {
+                const uint16_t flag = data.get_word_le(address + 1);
+                for(size_t index = 0; index < flag_count; ++index)
+                    check(flag != flags[index], std::string(name) + " still uses a story flag");
+            }
+            if(op == 0x53)
+            {
+                const uint16_t map = data.get_word_le(address + 1);
+                for(size_t index = 0; index < map_count; ++index)
+                    check(map != maps[index], std::string(name) + " still warps to the vanilla exit");
+            }
+        }
+    }
+
+    void check_bonaire_exit(const BinaryFile& data)
+    {
+        const uint16_t beaten = FLAG_BONAIRES_DREAM_BOSS.event_code();
+        check(beaten == 0x066B, "Bonaire's boss flag is not the spare bit");
+        check(data.get_byte(BONAIRE_GATE) == 0x30, "Bonaire's return visit does not test the boss flag");
+        check(data.get_word_le(BONAIRE_GATE + 1) == beaten, "Bonaire's return visit tests the wrong flag");
+        check(static_cast<uint32_t>(static_cast<int32_t>(BONAIRE_GATE) + script_rel(data, BONAIRE_GATE + 3))
+              == BONAIRE_EXIT,
+              "A beaten Bonaire boss does not leave");
+        check(data.get_byte(BONAIRE_EXIT) == 0x05, "Bonaire's exit does not record the beaten boss");
+        check(data.get_word_le(BONAIRE_EXIT + 1) == beaten, "Bonaire's exit writes the wrong flag");
+        check(data.get_byte(BONAIRE_EXIT + 3) == 0x11, "Bonaire's exit leaves Alundra frozen");
+        check_inoa_warp(data, BONAIRE_EXIT + 4, "Bonaire's exit");
+        check(data.get_byte(BONAIRE_EXIT + 12) == 0xFF, "Bonaire's exit does not end the script");
+        check(data.get_byte(BONAIRE_EXIT + BONAIRE_EXIT_BYTES) == 0xFF, "Bonaire's boss script lost its End");
+        const uint16_t flags[] = { 0x012B };
+        const uint16_t maps[] = { 196 };
+        check_no_story(data, BONAIRE_GATE, BONAIRE_GATE + BONAIRE_GATE_BYTES, flags, 1, maps, 1, "Bonaire's flag test");
+        check_no_story(data, BONAIRE_EXIT, BONAIRE_EXIT + BONAIRE_EXIT_BYTES, flags, 1, maps, 1, "Bonaire's exit");
+    }
+
+    void check_giles_exit(const BinaryFile& data)
+    {
+        const uint16_t beaten = FLAG_GILES_DREAM_BOSS.event_code();
+        check(beaten == 0x066C, "Giles's boss flag is not the spare bit");
+        check(data.get_byte(GILES_SPAWN) == 0x30, "Giles's return visit does not test the boss flag");
+        check(data.get_word_le(GILES_SPAWN + 1) == beaten, "Giles's return visit tests the wrong flag");
+        const uint32_t destroy = static_cast<uint32_t>(static_cast<int32_t>(GILES_SPAWN)
+                                                       + script_rel(data, GILES_SPAWN + 3));
+        check(destroy == GILES_SPAWN + 12, "A beaten Giles boss is not removed");
+        check(data.get_byte(destroy) == 0x2E && data.get_byte(destroy + 1) == 0x00,
+              "A beaten Giles boss does not destroy entity 0");
+        check(data.get_byte(GILES_SPAWN + 14) == 0xFF, "Giles's spawn script does not end after the destroy");
+        check(data.get_byte(GILES_SPAWN + 5) == 0x2D && data.get_byte(GILES_SPAWN + 7) == 0x37
+              && data.get_byte(GILES_SPAWN + 8) == 0xF0,
+              "Giles's first visit does not keep the boss pulse");
+        const uint32_t loop = GILES_SPAWN + 9;
+        check(data.get_byte(loop) == 0x02, "Giles's boss pulse does not repeat");
+        check(static_cast<uint32_t>(static_cast<int32_t>(loop) + script_rel(data, loop + 1)) == GILES_SPAWN,
+              "Giles's boss pulse does not return to the flag test");
+
+        check(data.get_byte(GILES_EXIT) == 0x05, "Giles's exit does not record the beaten boss");
+        check(data.get_word_le(GILES_EXIT + 1) == beaten, "Giles's exit writes the wrong flag");
+        check(data.get_byte(GILES_EXIT + 3) == 0x11, "Giles's exit leaves Alundra frozen");
+        check_inoa_warp(data, GILES_EXIT + 4, "Giles's exit");
+        check(data.get_byte(GILES_EXIT + 12) == 0xFF, "Giles's exit does not end the script");
+        check(data.get_byte(GILES_EXIT + GILES_EXIT_BYTES) == 0xFF, "Giles's exit script lost its End");
+        const uint16_t flags[] = { 0x011C };
+        const uint16_t maps[] = { 240 };
+        check_no_story(data, GILES_SPAWN, GILES_SPAWN + GILES_SPAWN_BYTES, flags, 1, maps, 1, "Giles's spawn");
+        check_no_story(data, GILES_EXIT, GILES_EXIT + GILES_EXIT_BYTES, flags, 1, maps, 1, "Giles's exit");
+    }
+
+    void check_nestus_exit(const BinaryFile& data)
+    {
+        const uint16_t beaten = FLAG_NESTUS_DREAM_BOSS.event_code();
+        check(beaten == 0x066D, "Nestus's boss flag is not the spare bit");
+        check(data.get_byte(NESTUS_MUSIC) == 0xA7, "Nestus's boss music was overwritten");
+        check(data.get_byte(NESTUS_EXIT + NESTUS_EXIT_BYTES) == 0xFF, "Nestus's boss script lost its End");
+        check(data.get_byte(NESTUS_GATE) == 0x02, "Nestus's boss entry is not a jump to the flag test");
+        const uint32_t cave = static_cast<uint32_t>(static_cast<int32_t>(NESTUS_GATE)
+                                                    + script_rel(data, NESTUS_GATE + 1));
+        check(cave == NESTUS_EXIT + 13, "Nestus's flag test is not parked after the warp");
+        check(data.get_byte(cave) == 0x30, "A repeat Nestus visit does not test the boss flag");
+        check(data.get_word_le(cave + 1) == beaten, "A repeat Nestus visit tests the wrong flag");
+        check(static_cast<uint32_t>(static_cast<int32_t>(cave) + script_rel(data, cave + 3)) == NESTUS_EXIT,
+              "A beaten Nestus boss does not leave immediately");
+        check(data.get_byte(cave + 5) == 0xA6 && data.get_byte(cave + 6) == 0x00 && data.get_byte(cave + 7) == 0x00,
+              "Nestus's first visit does not reload the boss track");
+        const uint32_t resume = cave + 8;
+        check(data.get_byte(resume) == 0x02, "Nestus's first visit does not return to the fight");
+        check(static_cast<uint32_t>(static_cast<int32_t>(resume) + script_rel(data, resume + 1)) == NESTUS_MUSIC,
+              "Nestus's first visit does not resume at the music");
+        for(uint32_t address = resume + 3; address < NESTUS_EXIT + NESTUS_EXIT_BYTES; ++address)
+            check(data.get_byte(address) == 0x01, "Nestus's ending cutscene was not fully replaced");
+
+        check(data.get_byte(NESTUS_EXIT) == 0x05, "Nestus's exit does not record the beaten boss");
+        check(data.get_word_le(NESTUS_EXIT + 1) == beaten, "Nestus's exit writes the wrong flag");
+        check(data.get_byte(NESTUS_EXIT + 3) == 0x11, "Nestus's exit leaves Alundra frozen");
+        check_inoa_warp(data, NESTUS_EXIT + 4, "Nestus's exit");
+        check(data.get_byte(NESTUS_EXIT + 12) == 0xFF, "Nestus's exit does not end the script");
+        const uint16_t flags[] = { 0x0231 };
+        const uint16_t maps[] = { 147 };
+        check_no_story(data, NESTUS_GATE, NESTUS_GATE + NESTUS_GATE_BYTES, flags, 1, maps, 1, "Nestus's entry");
+        check_no_story(data, NESTUS_EXIT, NESTUS_EXIT + NESTUS_EXIT_BYTES, flags, 1, maps, 1, "Nestus's exit");
+    }
+
+    void check_kline_exit(const BinaryFile& data)
+    {
+        const uint16_t beaten = FLAG_KLINES_DREAM_BOSS.event_code();
+        check(beaten == 0x066A, "Kline's boss flag is not the spare bit");
+        check(data.get_byte(KLINE_LOSE) == 0x10, "Kline's boss fight no longer takes control");
+        check(data.get_byte(KLINE_MUSIC) == 0xA7 && data.get_byte(KLINE_MUSIC + 1) == 0x05,
+              "Kline's boss music was overwritten");
+        check(data.get_byte(KLINE_EXIT + KLINE_EXIT_BYTES) == 0xFF, "Kline's boss script lost its End");
+        check(data.get_byte(KLINE_GATE) == 0x30, "A repeat Kline visit does not test the boss flag");
+        check(data.get_word_le(KLINE_GATE + 1) == beaten, "A repeat Kline visit tests the wrong flag");
+        check(static_cast<uint32_t>(static_cast<int32_t>(KLINE_GATE) + script_rel(data, KLINE_GATE + 3)) == KLINE_EXIT,
+              "A beaten Kline boss does not leave");
+        const uint32_t replay = KLINE_GATE + 5;
+        check(data.get_byte(replay) == 0x02, "Kline's first visit does not reach the boss track");
+        const uint32_t spare = static_cast<uint32_t>(static_cast<int32_t>(replay) + script_rel(data, replay + 1));
+        check(spare == KLINE_EXIT + 13, "Kline's boss track is not parked after the warp");
+        check(data.get_byte(spare) == 0xA6 && data.get_byte(spare + 1) == 0x01,
+              "Kline's first visit does not load the boss track");
+        check(data.get_byte(spare + 2) == 0x02, "Kline's first visit does not return to the music");
+        check(static_cast<uint32_t>(static_cast<int32_t>(spare + 2) + script_rel(data, spare + 3)) == KLINE_MUSIC,
+              "Kline's first visit does not resume at PlayMusic");
+
+        check(data.get_byte(KLINE_EXIT) == 0x05, "Kline's exit does not record the beaten boss");
+        check(data.get_word_le(KLINE_EXIT + 1) == beaten, "Kline's exit writes the wrong flag");
+        check(data.get_byte(KLINE_EXIT + 3) == 0x11, "Kline's exit leaves Alundra frozen");
+        check_inoa_warp(data, KLINE_EXIT + 4, "Kline's exit");
+        check(data.get_byte(KLINE_EXIT + 12) == 0xFF, "Kline's exit does not end the script");
+        const uint16_t flags[] = { 0x00FF, 0x0100, 0x0101 };
+        const uint16_t maps[] = { 229 };
+        check_no_story(data, KLINE_GATE, KLINE_GATE + KLINE_GATE_BYTES, flags, 3, maps, 1, "Kline's intro");
+        check_no_story(data, KLINE_EXIT, KLINE_EXIT + KLINE_EXIT_BYTES, flags, 3, maps, 1, "Kline's exit");
+    }
+
+    void check_meia_exit(const BinaryFile& data)
+    {
+        check(data.get_byte(MEIA_EXIT) == 0x11, "Meia's exit leaves Alundra frozen");
+        check_inoa_warp(data, MEIA_EXIT + 1, "Meia's exit");
+        check(data.get_byte(MEIA_EXIT + 9) == 0xFF, "Meia's exit does not end the script");
+        check(data.get_byte(MEIA_EXIT + MEIA_EXIT_BYTES) == 0xFF, "Meia's clear script lost its End");
+        for(uint32_t address = MEIA_EXIT + 10; address < MEIA_EXIT + MEIA_EXIT_BYTES; ++address)
+            check(data.get_byte(address) == 0x01, "Meia's house warp was not fully replaced");
+        check(data.get_byte(MEIA_STORY - 3) == 0x05 && data.get_word_le(MEIA_STORY - 2) == 0x020A,
+              "Meia's puzzle flag was removed");
+        check(data.get_byte(MEIA_STORY) == 0x01 && data.get_byte(MEIA_STORY + 1) == 0x01
+              && data.get_byte(MEIA_STORY + 2) == 0x01,
+              "Meia's story flag is still set by the hub conversation");
+        check(data.get_byte(MEIA_STORY + 3) == 0x19, "Meia's conversation no longer dismisses the speaker");
+        const uint16_t flags[] = { 0x0211, 0x067E, 0x01E4 };
+        const uint16_t maps[] = { 393 };
+        check_no_story(data, MEIA_EXIT, MEIA_EXIT + MEIA_EXIT_BYTES, flags, 3, maps, 1, "Meia's exit");
+        check_no_story(data, MEIA_STORY, MEIA_STORY + 3, flags, 3, maps, 0, "Meia's story flag");
+    }
+
+    void check_elene_exit(const BinaryFile& data)
+    {
+        const uint16_t flags[] = { 0x0048, 0x006E, 0x006F, 0x0070, 0x0071 };
+        const uint16_t maps[] = { 270 };
+        for(uint32_t tail : ELENE_TAILS)
+        {
+            check(data.get_byte(tail) == 0x11, "An Elene arena leaves Alundra frozen");
+            check_inoa_warp(data, tail + 1, "An Elene arena");
+            check(data.get_byte(tail + 9) == 0xFF, "An Elene arena does not end the script");
+            check(data.get_byte(tail + ELENE_TAIL_BYTES) == 0xFF, "An Elene arena script lost its End");
+            for(uint32_t address = tail + 10; address < tail + ELENE_TAIL_BYTES; ++address)
+                check(data.get_byte(address) == 0x01, "An Elene arena house warp was not fully replaced");
+            check_no_story(data, tail, tail + ELENE_TAIL_BYTES, flags, 5, maps, 1, "An Elene arena");
+        }
+    }
+
     void check_shifted_bytes(const BinaryFile& data, const std::vector<uint8_t>& before)
     {
         std::vector<bool> allowed(before.size(), false);
@@ -594,7 +856,7 @@ namespace
     {
         if(!std::filesystem::exists(DATAS_PATH))
         {
-            std::cout << "DATAS.BIN missing; skipped the dream entrance check" << std::endl;
+            std::cout << "DATAS.BIN missing; skipped the dream check" << std::endl;
             return;
         }
 
@@ -605,20 +867,26 @@ namespace
         const Json inoa_before = RoomStrings(MAP_INOA_RANDOMIZER, data).to_json();
         const Json c2_before = RoomStrings(MAP_OVERWORLD_C2, data).to_json();
 
-        PatchDreamEntrances(true).alter_datas_file(data, game_data, world);
+        PatchDreams(true).alter_datas_file(data, game_data, world);
 
         check_outside_the_two_maps(data, before);
         check_aligned_headers(data);
         check_signs_and_scripts(data);
         check_olen_exit(data);
         check_wendell_exit(data);
+        check_bonaire_exit(data);
+        check_giles_exit(data);
+        check_nestus_exit(data);
+        check_kline_exit(data);
+        check_meia_exit(data);
+        check_elene_exit(data);
         check_shifted_bytes(data, before);
         check_strings(data, inoa_before, c2_before);
 
         bool rejected = false;
         try
         {
-            PatchDreamEntrances(true).alter_datas_file(data, game_data, world);
+            PatchDreams(true).alter_datas_file(data, game_data, world);
         }
         catch(const RandomizerException&)
         {
@@ -636,7 +904,7 @@ namespace
         RandomizerWorld world(game_data);
         BinaryFile data(DATAS_PATH);
         const std::vector<uint8_t> before(data.begin(), data.end());
-        PatchDreamEntrances(false).alter_datas_file(data, game_data, world);
+        PatchDreams(false).alter_datas_file(data, game_data, world);
         check(std::memcmp(data.buffer_pointer(), before.data(), before.size()) == 0,
               "Dream Sanity off changed DATAS.BIN");
     }
@@ -652,9 +920,9 @@ namespace
         const std::vector<uint8_t> sign(data.buffer_pointer() + OLEN_ENTITY,
                                         data.buffer_pointer() + OLEN_ENTITY + 20);
         PatchRemoveUselessCephas().alter_datas_file(data, game_data, world);
-        PatchDreamEntrances(true).alter_datas_file(data, game_data, world);
+        PatchDreams(true).alter_datas_file(data, game_data, world);
 
-        check(data.size() == std::filesystem::file_size(DATAS_PATH), "Cephas plus dream entrances changed the file size");
+        check(data.size() == std::filesystem::file_size(DATAS_PATH), "Cephas plus dreams changed the file size");
         check_aligned_headers(data);
         check(RoomStrings(MAP_OVERWORLD_C2, data).string(41) == dream_signs::OLEN_TEXT,
               "Olen's sign text is missing after Cephas");
@@ -663,6 +931,12 @@ namespace
               "Olen's sign entity moved after Cephas");
         check_olen_exit(data);
         check_wendell_exit(data);
+        check_bonaire_exit(data);
+        check_giles_exit(data);
+        check_nestus_exit(data);
+        check_kline_exit(data);
+        check_meia_exit(data);
+        check_elene_exit(data);
     }
 
     void check_resume_hook_still_installs()
@@ -702,6 +976,6 @@ int main()
         return 1;
     }
 
-    std::cout << "Dream entrance tests passed" << std::endl;
+    std::cout << "Dream tests passed" << std::endl;
     return 0;
 }
