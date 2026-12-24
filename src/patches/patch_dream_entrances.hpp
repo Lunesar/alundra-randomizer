@@ -132,17 +132,40 @@ namespace dream_signs
     static_assert(ELENE_SCRIPT[18 + 23] == DREAM_TRANSITION && ELENE_SCRIPT[18 + 24] == DREAM_SOUND);
     static_assert(ELENE_SCRIPT[44] == 0x0D && ELENE_SCRIPT[45] == (0x80 | ELENE_NEED_STRING));
     static_assert(ELENE_SCRIPT[46] == 0x00 && ELENE_SCRIPT[47] == 0xFF);
+
+    // Map strings 15 and 16. The landing is the vanilla dream ChangeMap:
+    // map 109 at (12, 20), z 1. The check is the Fire Wand.
+    constexpr int NESTUS_STRING = 15;
+    constexpr int NESTUS_NEED_STRING = 16;
+    constexpr auto NESTUS_SCRIPT = yes_no_script::make_gated<ITEM_FIRE_WAND>(
+        static_cast<uint8_t>(0x80 | NESTUS_STRING),
+        static_cast<uint8_t>(0x80 | NESTUS_NEED_STRING),
+        MAP_109, 12, 20, 1, DREAM_TRANSITION, DREAM_SOUND);
+    constexpr const char* NESTUS_TEXT = R"(\B\HReleaser, do you wish to enter\N\HNestus's Dream?\999\Y)";
+    constexpr const char* NESTUS_NEED_TEXT =
+        R"(\B\HReleaser, you are not yet ready,\N\Hthis challenge requires\N\Hthe Fire Wand)";
+
+    static_assert(NESTUS_SCRIPT.size() == 36);
+    static_assert(NESTUS_SCRIPT[0] == 0x83 && NESTUS_SCRIPT[1] == ITEM_FIRE_WAND && NESTUS_SCRIPT[2] == 0x01);
+    static_assert(NESTUS_SCRIPT[3] == 0x04 && NESTUS_SCRIPT[4] == 0x1D && NESTUS_SCRIPT[5] == 0x00);
+    static_assert(NESTUS_SCRIPT[6] == 0x0D && NESTUS_SCRIPT[7] == (0x80 | NESTUS_STRING));
+    static_assert(NESTUS_SCRIPT[6 + 18] == 0x6D && NESTUS_SCRIPT[6 + 19] == 0x00);
+    static_assert(NESTUS_SCRIPT[6 + 20] == 12 && NESTUS_SCRIPT[6 + 21] == 20 && NESTUS_SCRIPT[6 + 22] == 1);
+    static_assert(NESTUS_SCRIPT[6 + 23] == DREAM_TRANSITION && NESTUS_SCRIPT[6 + 24] == DREAM_SOUND);
+    static_assert(NESTUS_SCRIPT[32] == 0x0D && NESTUS_SCRIPT[33] == (0x80 | NESTUS_NEED_STRING));
+    static_assert(NESTUS_SCRIPT[34] == 0x00 && NESTUS_SCRIPT[35] == 0xFF);
 }
 
 /**
  * When Dream Sanity is on, signs in front of Wendell's, Kline's,
- * Bonaire's, Myra's, Giles's, and Elene's houses in Inoa, and the
- * existing sign by Olen's house on Overworld C2, ask whether to enter
- * that dream. Bonaire also requires Bombs. Meia also requires the
- * Merman Boots. Giles also requires Bombs, the Iron Flail, and the
- * Hunter's Bow. Elene also requires the Iron Flail, the Merman Boots,
- * and the Sand Cape. Yes uses the vanilla dream-entry warp. No closes
- * the box.
+ * Bonaire's, Myra's, Giles's, and Elene's houses in Inoa, plus a second
+ * sign by Wendell's for Nestus, and the existing sign by Olen's house
+ * on Overworld C2, ask whether to enter that dream. Bonaire also
+ * requires Bombs. Meia also requires the Merman Boots. Giles also
+ * requires Bombs, the Iron Flail, and the Hunter's Bow. Elene also
+ * requires the Iron Flail, the Merman Boots, and the Sand Cape. Nestus
+ * also requires the Fire Wand. Yes uses the vanilla dream-entry warp.
+ * No closes the box.
  * Leaving a dream is still the vanilla completion warp. With the option
  * off, the maps stay as they were.
  */
