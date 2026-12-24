@@ -104,15 +104,45 @@ namespace dream_signs
     static_assert(GILES_SCRIPT[18 + 23] == DREAM_TRANSITION && GILES_SCRIPT[18 + 24] == DREAM_SOUND);
     static_assert(GILES_SCRIPT[44] == 0x0D && GILES_SCRIPT[45] == (0x80 | GILES_NEED_STRING));
     static_assert(GILES_SCRIPT[46] == 0x00 && GILES_SCRIPT[47] == 0xFF);
+
+    // Map strings 13 and 14. The landing is the vanilla dream ChangeMap:
+    // map 53 at (12, 19), z 3. The checks are the Iron Flail, the Merman
+    // Boots, and the Sand Cape. A later flail or boots tier leaves the
+    // base tier in the bag.
+    constexpr int ELENE_STRING = 13;
+    constexpr int ELENE_NEED_STRING = 14;
+    constexpr auto ELENE_SCRIPT = yes_no_script::make_gated<ITEM_IRON_FLAIL, ITEM_MERMAN_BOOTS, ITEM_SAND_CAPE>(
+        static_cast<uint8_t>(0x80 | ELENE_STRING),
+        static_cast<uint8_t>(0x80 | ELENE_NEED_STRING),
+        MAP_53, 12, 19, 3, DREAM_TRANSITION, DREAM_SOUND);
+    constexpr const char* ELENE_TEXT = R"(\B\HReleaser, do you wish to enter\N\HElene's Dream?\999\Y)";
+    constexpr const char* ELENE_NEED_TEXT =
+        R"(\B\HReleaser, you are not yet ready,\N\Hthis challenge requires the Flail,\N\Hthe Merman Boots, and the Sand Cape.)";
+
+    static_assert(ELENE_SCRIPT.size() == 48);
+    static_assert(ELENE_SCRIPT[0] == 0x83 && ELENE_SCRIPT[1] == ITEM_IRON_FLAIL && ELENE_SCRIPT[2] == 0x01);
+    static_assert(ELENE_SCRIPT[3] == 0x04 && ELENE_SCRIPT[4] == 0x29 && ELENE_SCRIPT[5] == 0x00);
+    static_assert(ELENE_SCRIPT[6] == 0x83 && ELENE_SCRIPT[7] == ITEM_MERMAN_BOOTS);
+    static_assert(ELENE_SCRIPT[9] == 0x04 && ELENE_SCRIPT[10] == 0x23 && ELENE_SCRIPT[11] == 0x00);
+    static_assert(ELENE_SCRIPT[12] == 0x83 && ELENE_SCRIPT[13] == ITEM_SAND_CAPE);
+    static_assert(ELENE_SCRIPT[15] == 0x04 && ELENE_SCRIPT[16] == 0x1D && ELENE_SCRIPT[17] == 0x00);
+    static_assert(ELENE_SCRIPT[18] == 0x0D && ELENE_SCRIPT[19] == (0x80 | ELENE_STRING));
+    static_assert(ELENE_SCRIPT[18 + 18] == 0x35 && ELENE_SCRIPT[18 + 19] == 0x00);
+    static_assert(ELENE_SCRIPT[18 + 20] == 12 && ELENE_SCRIPT[18 + 21] == 19 && ELENE_SCRIPT[18 + 22] == 3);
+    static_assert(ELENE_SCRIPT[18 + 23] == DREAM_TRANSITION && ELENE_SCRIPT[18 + 24] == DREAM_SOUND);
+    static_assert(ELENE_SCRIPT[44] == 0x0D && ELENE_SCRIPT[45] == (0x80 | ELENE_NEED_STRING));
+    static_assert(ELENE_SCRIPT[46] == 0x00 && ELENE_SCRIPT[47] == 0xFF);
 }
 
 /**
  * When Dream Sanity is on, signs in front of Wendell's, Kline's,
- * Bonaire's, Myra's, and Giles's houses in Inoa, and the existing sign
- * by Olen's house on Overworld C2, ask whether to enter that dream.
- * Bonaire also requires Bombs. Meia also requires the Merman Boots.
- * Giles also requires Bombs, the Iron Flail, and the Hunter's Bow. Yes
- * uses the vanilla dream-entry warp. No closes the box.
+ * Bonaire's, Myra's, Giles's, and Elene's houses in Inoa, and the
+ * existing sign by Olen's house on Overworld C2, ask whether to enter
+ * that dream. Bonaire also requires Bombs. Meia also requires the
+ * Merman Boots. Giles also requires Bombs, the Iron Flail, and the
+ * Hunter's Bow. Elene also requires the Iron Flail, the Merman Boots,
+ * and the Sand Cape. Yes uses the vanilla dream-entry warp. No closes
+ * the box.
  * Leaving a dream is still the vanilla completion warp. With the option
  * off, the maps stay as they were.
  */

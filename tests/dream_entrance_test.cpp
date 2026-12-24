@@ -31,8 +31,8 @@ namespace
     constexpr uint32_t SHEET = 0x36B39C0;
     constexpr uint32_t STRINGS = INOA + 0x47A98;
     constexpr uint32_t F_SHIFT = 12;
-    constexpr uint32_t MID_SHIFT = 112;
-    constexpr uint32_t TAIL_SHIFT = 284;
+    constexpr uint32_t MID_SHIFT = 132;
+    constexpr uint32_t TAIL_SHIFT = 352;
     constexpr uint32_t SCRIPT = SHEET + MID_SHIFT;
     constexpr uint32_t CODES = INOA_SI + 0x5C4;
 
@@ -144,6 +144,10 @@ namespace
             0x00, 0x00, 0x33, 0x3B, 0x01, 0x40, 0xFE, 26, 66, 20,
             0x00, 0x00, 0x00, 0x00, 0x00, 0x8A, 0x00, 0x00, 0x00, 0x00
         };
+        static constexpr uint8_t ELENE[] = {
+            0x00, 0x00, 0x33, 0x3B, 0x01, 0x40, 0xFE, 92, 72, 6,
+            0x00, 0x00, 0x00, 0x00, 0x00, 0x8B, 0x00, 0x00, 0x00, 0x00
+        };
         for(size_t index = 0; index < sizeof(WENDELL); ++index)
             check(data.get_byte(ENTITY_END + F_SHIFT + static_cast<uint32_t>(index)) == WENDELL[index],
                   "Wendell's sign entity is wrong");
@@ -159,6 +163,9 @@ namespace
         for(size_t index = 0; index < sizeof(GILES); ++index)
             check(data.get_byte(ENTITY_END + F_SHIFT + 80 + static_cast<uint32_t>(index)) == GILES[index],
                   "Giles's sign entity is wrong");
+        for(size_t index = 0; index < sizeof(ELENE); ++index)
+            check(data.get_byte(ENTITY_END + F_SHIFT + 100 + static_cast<uint32_t>(index)) == ELENE[index],
+                  "Elene's sign entity is wrong");
         check(data.get_byte(ENTITY_END + MID_SHIFT + 2) == 0
               && data.get_byte(ENTITY_END + MID_SHIFT + 3) == 0,
               "The Inoa entity list no longer ends");
@@ -184,8 +191,12 @@ namespace
         for(size_t index = 0; index < dream_signs::GILES_SCRIPT.size(); ++index)
             check(data.get_byte(giles_script + static_cast<uint32_t>(index)) == dream_signs::GILES_SCRIPT[index],
                   "Giles's script is wrong");
-        check(giles_script + dream_signs::GILES_SCRIPT.size() == SHEET + TAIL_SHIFT,
-              "Giles's script does not end on the aligned sheet");
+        const uint32_t elene_script = giles_script + static_cast<uint32_t>(dream_signs::GILES_SCRIPT.size());
+        for(size_t index = 0; index < dream_signs::ELENE_SCRIPT.size(); ++index)
+            check(data.get_byte(elene_script + static_cast<uint32_t>(index)) == dream_signs::ELENE_SCRIPT[index],
+                  "Elene's script is wrong");
+        check(elene_script + dream_signs::ELENE_SCRIPT.size() == SHEET + TAIL_SHIFT,
+              "Elene's script does not end on the aligned sheet");
         check(data.get_word_le(F_INSERT) == static_cast<uint16_t>(SCRIPT - CODES),
               "Wendell's script was not linked");
         check(data.get_word_le(F_INSERT + 2)
@@ -200,8 +211,9 @@ namespace
         check(data.get_word_le(F_INSERT + 8)
                 == static_cast<uint16_t>(giles_script - CODES),
               "Giles's script was not linked");
-        check(data.get_byte(F_INSERT + 10) == 0 && data.get_byte(F_INSERT + 11) == 0,
-              "The interact-slot alignment pad is not empty");
+        check(data.get_word_le(F_INSERT + 10)
+                == static_cast<uint16_t>(elene_script - CODES),
+              "Elene's script was not linked");
         check(data.get_byte(SCRIPT + 23) == 4 && data.get_byte(SCRIPT + 24) == 0x49,
               "Wendell's warp is not the dream entry");
         check(data.get_byte(SCRIPT + dream_signs::SCRIPT_BYTES * 2 + 6 + 23) == 4
@@ -211,6 +223,8 @@ namespace
               "Meia's warp is not the dream entry");
         check(data.get_byte(giles_script + 18 + 23) == 4 && data.get_byte(giles_script + 18 + 24) == 0x49,
               "Giles's warp is not the dream entry");
+        check(data.get_byte(elene_script + 18 + 23) == 4 && data.get_byte(elene_script + 18 + 24) == 0x49,
+              "Elene's warp is not the dream entry");
         check(data.get_byte(SCRIPT + 14) != 0x39, "A WaitDialog was inserted into the dream script");
 
         static constexpr uint8_t OLEN_SIGN[] = {
@@ -418,6 +432,10 @@ namespace
                 check(inoa[index] == dream_signs::GILES_TEXT, "Giles's sign text is wrong");
             else if(index == 12)
                 check(inoa[index] == dream_signs::GILES_NEED_TEXT, "Giles's refusal text is wrong");
+            else if(index == 13)
+                check(inoa[index] == dream_signs::ELENE_TEXT, "Elene's sign text is wrong");
+            else if(index == 14)
+                check(inoa[index] == dream_signs::ELENE_NEED_TEXT, "Elene's refusal text is wrong");
             else
                 check(inoa[index] == inoa_before[index], "An unrelated Inoa string changed");
         }

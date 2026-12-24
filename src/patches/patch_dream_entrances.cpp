@@ -9,14 +9,18 @@
 #include <string>
 
 /**
- * Five new signs go on Inoa (map 241). Each is a 20-byte entity on the
+ * Six new signs go on Inoa (map 241). Each is a 20-byte entity on the
  * walk tile beside the door. Wendell and Kline are to the left. Bonaire
  * is to the right of portal (15, 52). Meia is to the right of portal
  * (26, 54), Myra's house, the next door east of Bonaire. Giles is to
- * the right of portal (12, 33), the next door east of Wendell. Map 241's
- * interact table has exactly six slots and the code starts on the next
- * byte. The new slots are rounded up to a multiple of 4 so the code,
- * the entities, and the effect animations stay 4-byte aligned.
+ * the right of portal (12, 33), the next door east of Wendell. Elene is
+ * one tile south of the flower planter, at (46, 36), in front of portal
+ * (47, 35). That door is the middle house on the east side, north of
+ * Kline. The planter at (46, 35) is a step higher than the path.
+ *
+ * Map 241's interact table has exactly six slots and the code starts on
+ * the next byte. The new slots are rounded up to a multiple of 4 so the
+ * code, the entities, and the effect animations stay 4-byte aligned.
  * The entities are inserted at the end of the entity list. The scripts
  * sit in front of the sprite sheet, because an event-code offset is a
  * signed 16-bit displacement from the code base and the zero tail is
@@ -60,7 +64,7 @@ namespace
     // INOA_SIGNS and adds its script to INOA_SCRIPT_BYTES. The slot bytes
     // are rounded up to a multiple of 4. A 2-mod-4 slide faults the
     // effect-animation load.
-    constexpr uint32_t INOA_SIGNS = 5;
+    constexpr uint32_t INOA_SIGNS = 6;
     constexpr uint32_t F_SHIFT = (INOA_SIGNS * 2u + 3u) & ~3u;
     constexpr uint32_t ENTITY_SHIFT = ENTITY_BYTES * INOA_SIGNS;
     constexpr uint32_t INOA_SCRIPT_BYTES = static_cast<uint32_t>(
@@ -68,7 +72,8 @@ namespace
         + dream_signs::KLINE_SCRIPT.size()
         + dream_signs::BONAIRE_SCRIPT.size()
         + dream_signs::MEIA_SCRIPT.size()
-        + dream_signs::GILES_SCRIPT.size());
+        + dream_signs::GILES_SCRIPT.size()
+        + dream_signs::ELENE_SCRIPT.size());
     constexpr uint32_t MID_SHIFT = F_SHIFT + ENTITY_SHIFT;
     constexpr uint32_t TAIL_SHIFT = (MID_SHIFT + INOA_SCRIPT_BYTES + 3u) & ~3u;
     static_assert(F_SHIFT % 4 == 0);
@@ -80,6 +85,7 @@ namespace
     constexpr uint16_t BONAIRE_OFFSET = static_cast<uint16_t>(KLINE_OFFSET + dream_signs::KLINE_SCRIPT.size());
     constexpr uint16_t MEIA_OFFSET = static_cast<uint16_t>(BONAIRE_OFFSET + dream_signs::BONAIRE_SCRIPT.size());
     constexpr uint16_t GILES_OFFSET = static_cast<uint16_t>(MEIA_OFFSET + dream_signs::MEIA_SCRIPT.size());
+    constexpr uint16_t ELENE_OFFSET = static_cast<uint16_t>(GILES_OFFSET + dream_signs::GILES_SCRIPT.size());
     constexpr uint32_t SPRITE_SLOTS = 257;
     constexpr int INOA_SPRITES = 9;
     constexpr int WENDELL_STRING = 5;
@@ -90,6 +96,8 @@ namespace
     constexpr int MEIA_NEED_STRING = dream_signs::MEIA_NEED_STRING;
     constexpr int GILES_STRING = dream_signs::GILES_STRING;
     constexpr int GILES_NEED_STRING = dream_signs::GILES_NEED_STRING;
+    constexpr int ELENE_STRING = dream_signs::ELENE_STRING;
+    constexpr int ELENE_NEED_STRING = dream_signs::ELENE_NEED_STRING;
 
     constexpr uint32_t C2 = 0x339000;
     constexpr uint32_t C2_END = 0x390800;
@@ -114,17 +122,18 @@ namespace
     static_assert(INOA_ENTITY_END == 0x36ADCF4);
     static_assert(INOA_SHEET == 0x36B39C0);
     static_assert(F_SHIFT == 12);
-    static_assert(ENTITY_SHIFT == 100);
-    static_assert(INOA_SCRIPT_BYTES == 172);
-    static_assert(MID_SHIFT == 112);
-    static_assert(TAIL_SHIFT == 284);
-    static_assert(INOA_SCRIPT == 0x36B3A30);
-    static_assert(WENDELL_OFFSET == 0x61B4);
-    static_assert(KLINE_OFFSET == 0x61CE);
-    static_assert(BONAIRE_OFFSET == 0x61E8);
-    static_assert(MEIA_OFFSET == 0x620C);
-    static_assert(GILES_OFFSET == 0x6230);
-    static_assert(GILES_OFFSET < 0x8000);
+    static_assert(ENTITY_SHIFT == 120);
+    static_assert(INOA_SCRIPT_BYTES == 220);
+    static_assert(MID_SHIFT == 132);
+    static_assert(TAIL_SHIFT == 352);
+    static_assert(INOA_SCRIPT == 0x36B3A44);
+    static_assert(WENDELL_OFFSET == 0x61C8);
+    static_assert(KLINE_OFFSET == 0x61E2);
+    static_assert(BONAIRE_OFFSET == 0x61FC);
+    static_assert(MEIA_OFFSET == 0x6220);
+    static_assert(GILES_OFFSET == 0x6244);
+    static_assert(ELENE_OFFSET == 0x6274);
+    static_assert(ELENE_OFFSET < 0x8000);
     static_assert((INOA_SHEET_OFF + TAIL_SHIFT) % 4 == 0);
     static_assert((INOA_SCROLL_OFF + TAIL_SHIFT) % 4 == 0);
     static_assert((INOA_STRINGS_OFF + TAIL_SHIFT) % 4 == 0);
@@ -334,17 +343,20 @@ namespace
         expect_open_tile(data, INOA, 16, 52, 0x01);
         expect_open_tile(data, INOA, 27, 54, 0x01);
         expect_open_tile(data, INOA, 13, 33, 0x0A);
+        expect_open_tile(data, INOA, 46, 36, 0x03);
         expect_tile_free(data, INOA_SI + 0x8D4, 8, 66);
         expect_tile_free(data, INOA_SI + 0x8D4, 90, 104);
         expect_tile_free(data, INOA_SI + 0x8D4, 32, 104);
         expect_tile_free(data, INOA_SI + 0x8D4, 54, 108);
         expect_tile_free(data, INOA_SI + 0x8D4, 26, 66);
+        expect_tile_free(data, INOA_SI + 0x8D4, 92, 72);
 
         RoomStrings strings(MAP_INOA_RANDOMIZER, data);
         if(strings.string(WENDELL_STRING) != "" || strings.string(KLINE_STRING) != ""
            || strings.string(BONAIRE_STRING) != "" || strings.string(BONAIRE_NEED_STRING) != ""
            || strings.string(MEIA_STRING) != "" || strings.string(MEIA_NEED_STRING) != ""
-           || strings.string(GILES_STRING) != "" || strings.string(GILES_NEED_STRING) != "")
+           || strings.string(GILES_STRING) != "" || strings.string(GILES_NEED_STRING) != ""
+           || strings.string(ELENE_STRING) != "" || strings.string(ELENE_NEED_STRING) != "")
             throw RandomizerException("Dream entrance did not find empty Inoa sign strings.");
     }
 
@@ -364,6 +376,7 @@ namespace
         data.set_word_le(F_INSERT + 4, BONAIRE_OFFSET);
         data.set_word_le(F_INSERT + 6, MEIA_OFFSET);
         data.set_word_le(F_INSERT + 8, GILES_OFFSET);
+        data.set_word_le(F_INSERT + 10, ELENE_OFFSET);
         for(uint32_t at = F_INSERT + INOA_SIGNS * 2; at < F_INSERT + F_SHIFT; ++at)
             data.set_byte(at, 0);
 
@@ -372,6 +385,7 @@ namespace
         write_sign(data, INOA_ENTITY_END + F_SHIFT + ENTITY_BYTES * 2, 32, 104, 2, 0x88);
         write_sign(data, INOA_ENTITY_END + F_SHIFT + ENTITY_BYTES * 3, 54, 108, 2, 0x89);
         write_sign(data, INOA_ENTITY_END + F_SHIFT + ENTITY_BYTES * 4, 26, 66, 20, 0x8A);
+        write_sign(data, INOA_ENTITY_END + F_SHIFT + ENTITY_BYTES * 5, 92, 72, 6, 0x8B);
         data.set_bytes(INOA_SCRIPT, dream_signs::WENDELL_SCRIPT.data(), dream_signs::WENDELL_SCRIPT.size());
         data.set_bytes(INOA_SCRIPT + dream_signs::WENDELL_SCRIPT.size(),
                        dream_signs::KLINE_SCRIPT.data(), dream_signs::KLINE_SCRIPT.size());
@@ -383,6 +397,10 @@ namespace
         data.set_bytes(INOA_SCRIPT + dream_signs::WENDELL_SCRIPT.size() + dream_signs::KLINE_SCRIPT.size()
                            + dream_signs::BONAIRE_SCRIPT.size() + dream_signs::MEIA_SCRIPT.size(),
                        dream_signs::GILES_SCRIPT.data(), dream_signs::GILES_SCRIPT.size());
+        data.set_bytes(INOA_SCRIPT + dream_signs::WENDELL_SCRIPT.size() + dream_signs::KLINE_SCRIPT.size()
+                           + dream_signs::BONAIRE_SCRIPT.size() + dream_signs::MEIA_SCRIPT.size()
+                           + dream_signs::GILES_SCRIPT.size(),
+                       dream_signs::ELENE_SCRIPT.data(), dream_signs::ELENE_SCRIPT.size());
         for(uint32_t at = INOA_SCRIPT + INOA_SCRIPT_BYTES; at < INOA_SHEET + TAIL_SHIFT; ++at)
             data.set_byte(at, 0);
 
@@ -405,6 +423,8 @@ namespace
         strings.string(MEIA_NEED_STRING) = dream_signs::MEIA_NEED_TEXT;
         strings.string(GILES_STRING) = dream_signs::GILES_TEXT;
         strings.string(GILES_NEED_STRING) = dream_signs::GILES_NEED_TEXT;
+        strings.string(ELENE_STRING) = dream_signs::ELENE_TEXT;
+        strings.string(ELENE_NEED_STRING) = dream_signs::ELENE_NEED_TEXT;
         strings.apply_on_data(data);
     }
 
