@@ -166,8 +166,11 @@ namespace dream_signs
  * requires the Iron Flail, the Merman Boots, and the Sand Cape. Nestus
  * also requires the Fire Wand. Yes uses the vanilla dream-entry warp.
  * No closes the box.
- * Leaving a dream is still the vanilla completion warp. With the option
- * off, the maps stay as they were.
+ * Olen's nightmare warps back to the path by his sign when the timer
+ * ends. Wendell's dream warps to Inoa after the boss, on the tile the
+ * A3 sign uses, and a later visit warps out on that same boss tile.
+ * The other dreams still use their vanilla completion warps. With the
+ * option off, the maps stay as they were.
  */
 class PatchDreamEntrances : public GamePatch
 {

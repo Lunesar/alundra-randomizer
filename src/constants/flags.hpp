@@ -135,6 +135,14 @@ constexpr Flag FLAG_OLENS_NIGHTMARE_FALCON = Flag(0xD414, 3);
 // this chest its own bit. The left chest keeps 0x0428. New game leaves this clear.
 constexpr Flag FLAG_ELENES_DREAM_FIRE_COLUMN_RIGHT = Flag(0xD414, 5);
 
+// Event code 0x0667. Wendell's dream, map 44, once the boss is gone.
+// PatchDreamEntrances sets it, then warps to Inoa. A later visit that
+// reaches the boss tile warps out without the fight. New game leaves it
+// clear. Nothing else reads or writes the bit. 0x0663 is the vanilla
+// completion bit on the same byte. The Inoa well (map 475) reads 0x0663
+// to choose a story line, so the dream exit does not set that one.
+constexpr Flag FLAG_WENDELLS_DREAM_BOSS = Flag(0xD400, 7);
+
 // Speaker lines that had no permanent bit of their own. PatchApplyHintText
 // sets each one when that line has been dismissed. New game leaves them clear.
 // 0x0058 is the next spare code and is not used: Jess has no safe byte.

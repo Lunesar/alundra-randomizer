@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 
+#include "../src/constants/flags.hpp"
 #include "../src/constants/map_codes.hpp"
 #include "../src/game/game_data.hpp"
 #include "../src/game/room_strings.hpp"
@@ -46,6 +47,15 @@ namespace
     constexpr uint32_t OLEN_ENTITY = 0x366D28;
     constexpr uint32_t OLEN_OLD_SCRIPT = 0x366414;
     constexpr uint32_t OLEN_SLOT = 0x364A8C;
+    constexpr uint32_t OLEN_TIMER = 0x4F9F215;
+    constexpr uint32_t OLEN_EXIT = 0x4F9F21F;
+    constexpr uint32_t OLEN_EXIT_BYTES = 31;
+    constexpr uint32_t WENDELL_GATE = 0xB00324;
+    constexpr uint32_t WENDELL_GATE_BYTES = 11;
+    constexpr uint32_t WENDELL_FIGHT = 0xB0032F;
+    constexpr uint32_t WENDELL_EXIT = 0xB003CB;
+    constexpr uint32_t WENDELL_EXIT_BYTES = 84;
+    constexpr uint32_t WENDELL_END = WENDELL_EXIT + WENDELL_EXIT_BYTES;
 
     void check(bool condition, const std::string& message)
     {
@@ -89,8 +99,11 @@ namespace
             }
         };
         same(0, C2, "Bytes before Overworld C2");
-        same(C2_END, INOA, "Bytes between Overworld C2 and Inoa");
-        same(INOA_END, static_cast<uint32_t>(data.size()), "Bytes after Inoa");
+        same(C2_END, WENDELL_GATE, "Bytes between Overworld C2 and Wendell's boss");
+        same(WENDELL_GATE + WENDELL_GATE_BYTES, WENDELL_EXIT, "Wendell's boss fight");
+        same(WENDELL_EXIT + WENDELL_EXIT_BYTES, INOA, "Bytes between Wendell's exit and Inoa");
+        same(INOA_END, OLEN_EXIT, "Bytes after Inoa");
+        same(OLEN_EXIT + OLEN_EXIT_BYTES, static_cast<uint32_t>(data.size()), "Bytes after Olen's exit");
     }
 
     std::vector<uint32_t> sprite_offsets(const std::vector<uint8_t>& before, uint32_t si)
@@ -264,6 +277,113 @@ namespace
         check(data.get_word_le(OLEN_SLOT) == 0x23D0, "Olen's script was not linked");
         check(data.get_byte(C2_INSERT + 23) == 4 && data.get_byte(C2_INSERT + 24) == 0x49,
               "Olen's warp is not the dream entry");
+    }
+
+    void check_olen_exit(const BinaryFile& data)
+    {
+        static constexpr uint8_t TIMER[] = {
+            0x37, 0x78, 0x37, 0x78, 0x37, 0x78, 0x37, 0x78, 0x37, 0x78
+        };
+        for(size_t index = 0; index < sizeof(TIMER); ++index)
+            check(data.get_byte(OLEN_TIMER + static_cast<uint32_t>(index)) == TIMER[index],
+                  "Olen's nightmare timer was removed");
+
+        static constexpr uint8_t LEAVE[] = {
+            0x11,
+            0x53, 0x0A, 0x00, 0x08, 0x19, 0x00, 0x04, 0x49,
+            0xFF,
+            0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01,
+            0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01
+        };
+        static_assert(sizeof(LEAVE) == OLEN_EXIT_BYTES);
+        for(size_t index = 0; index < sizeof(LEAVE); ++index)
+            check(data.get_byte(OLEN_EXIT + static_cast<uint32_t>(index)) == LEAVE[index],
+                  "Olen's timeout does not leave to the path by his house");
+        check(data.get_word_le(OLEN_EXIT + 2) == MAP_OVERWORLD_C2,
+              "Olen's timeout warp is not Overworld C2");
+        check(data.get_byte(OLEN_EXIT + 4) == 8 && data.get_byte(OLEN_EXIT + 5) == 25
+              && data.get_byte(OLEN_EXIT + 6) == 0,
+              "Olen's timeout does not land at (8, 25)");
+        check(data.get_byte(OLEN_EXIT) == 0x11, "Olen's timeout leaves Alundra frozen");
+        for(uint32_t address = OLEN_EXIT; address < OLEN_EXIT + OLEN_EXIT_BYTES; ++address)
+        {
+            check(data.get_byte(address) != 0x38, "Olen's timeout still swaps the town map");
+            if(data.get_byte(address) == 0x05 || data.get_byte(address) == 0x06)
+                check(data.get_word_le(address + 1) != 0x00CC
+                      && data.get_word_le(address + 1) != 0x00CD,
+                      "Olen's timeout still writes a town flag");
+        }
+    }
+
+    int32_t script_rel(const BinaryFile& data, uint32_t address)
+    {
+        return static_cast<int16_t>(data.get_word_le(address));
+    }
+
+    void check_wendell_exit(const BinaryFile& data)
+    {
+        const uint16_t beaten = FLAG_WENDELLS_DREAM_BOSS.event_code();
+        check(beaten == 0x0667, "Wendell's boss flag is not the spare bit");
+        check(data.get_byte(WENDELL_FIGHT) == 0x10, "Wendell's boss fight was overwritten");
+        check(data.get_byte(WENDELL_END) == 0xFF, "Wendell's boss script lost its End");
+
+        check(data.get_byte(WENDELL_GATE) == 0x02, "Wendell's boss entry is not a jump to the area check");
+        const uint32_t check_at = static_cast<uint32_t>(static_cast<int32_t>(WENDELL_GATE)
+                                                        + script_rel(data, WENDELL_GATE + 1));
+        check(check_at == WENDELL_EXIT + 13, "Wendell's area check is not parked after the warp");
+        for(uint32_t index = 3; index < WENDELL_GATE_BYTES; ++index)
+            check(data.get_byte(WENDELL_GATE + index) == 0x01,
+                  "Wendell's boss entry did not keep its size");
+
+        static constexpr uint8_t AREA[] = {
+            0x00, 0x3B, 0x0A, 0x0A, 0x13, 0x14, 0x08, 0x12, 0x04, 0xF8, 0xFF
+        };
+        for(size_t index = 0; index < sizeof(AREA); ++index)
+            check(data.get_byte(check_at + static_cast<uint32_t>(index)) == AREA[index],
+                  "Wendell's boss tile check changed");
+        const uint32_t wait = check_at + 8;
+        check(wait + script_rel(data, wait + 1) == check_at,
+              "Wendell's area check does not keep waiting");
+
+        const uint32_t flagged = check_at + sizeof(AREA);
+        check(data.get_byte(flagged) == 0x30, "A repeat Wendell visit does not test the boss flag");
+        check(data.get_word_le(flagged + 1) == beaten, "A repeat Wendell visit tests the wrong flag");
+        check(static_cast<uint32_t>(static_cast<int32_t>(flagged) + script_rel(data, flagged + 3)) == WENDELL_EXIT,
+              "A beaten Wendell boss does not leave immediately");
+
+        const uint32_t resume = flagged + 5;
+        check(data.get_byte(resume) == 0x02, "Wendell's first visit does not return to the fight");
+        check(static_cast<uint32_t>(static_cast<int32_t>(resume) + script_rel(data, resume + 1)) == WENDELL_FIGHT,
+              "Wendell's first visit does not start the fight");
+        for(uint32_t address = resume + 3; address < WENDELL_END; ++address)
+            check(data.get_byte(address) == 0x01, "Wendell's ending cutscene was not fully replaced");
+
+        check(data.get_byte(WENDELL_EXIT) == 0x05, "Wendell's exit does not record the beaten boss");
+        check(data.get_word_le(WENDELL_EXIT + 1) == beaten, "Wendell's exit writes the wrong flag");
+        check(data.get_byte(WENDELL_EXIT + 3) == 0x11, "Wendell's exit leaves Alundra frozen");
+        check(data.get_byte(WENDELL_EXIT + 4) == 0x53, "Wendell's exit does not warp");
+        check(data.get_word_le(WENDELL_EXIT + 5) == MAP_INOA_RANDOMIZER,
+              "Wendell's exit warp is not Inoa");
+        check(data.get_byte(WENDELL_EXIT + 7) == 20 && data.get_byte(WENDELL_EXIT + 8) == 20
+              && data.get_byte(WENDELL_EXIT + 9) == 10,
+              "Wendell's exit does not land at (20, 20)");
+        check(data.get_byte(WENDELL_EXIT + 10) == dream_signs::DREAM_TRANSITION
+              && data.get_byte(WENDELL_EXIT + 11) == dream_signs::DREAM_SOUND,
+              "Wendell's exit is not the dream animation");
+        check(data.get_byte(WENDELL_EXIT + 12) == 0xFF, "Wendell's exit does not end the script");
+
+        for(uint32_t address = WENDELL_EXIT; address + 2 < WENDELL_END; ++address)
+        {
+            check(data.get_byte(address) != 0x38, "Wendell's exit still swaps the town map");
+            check(data.get_byte(address) != 0x0D, "Wendell's ending dialog is still in the script");
+            if(data.get_byte(address) == 0x05 || data.get_byte(address) == 0x06
+               || data.get_byte(address) == 0x30 || data.get_byte(address) == 0x31)
+                check(data.get_word_le(address + 1) != 0x0663,
+                      "Wendell's exit still writes the well's story flag");
+            if(data.get_byte(address) == 0x53)
+                check(data.get_word_le(address + 1) != 179,
+                      "Wendell's exit still warps to his house");
+        }
     }
 
     void check_shifted_bytes(const BinaryFile& data, const std::vector<uint8_t>& before)
@@ -490,6 +610,8 @@ namespace
         check_outside_the_two_maps(data, before);
         check_aligned_headers(data);
         check_signs_and_scripts(data);
+        check_olen_exit(data);
+        check_wendell_exit(data);
         check_shifted_bytes(data, before);
         check_strings(data, inoa_before, c2_before);
 
@@ -539,6 +661,8 @@ namespace
         check(data.get_word_le(OLEN_SLOT) == 0x23D0, "Olen's script was not linked after Cephas");
         check(std::memcmp(data.buffer_pointer() + OLEN_ENTITY, sign.data(), sign.size()) == 0,
               "Olen's sign entity moved after Cephas");
+        check_olen_exit(data);
+        check_wendell_exit(data);
     }
 
     void check_resume_hook_still_installs()

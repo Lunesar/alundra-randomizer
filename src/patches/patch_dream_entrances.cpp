@@ -1,5 +1,6 @@
 #include "patch_dream_entrances.hpp"
 
+#include "../constants/flags.hpp"
 #include "../constants/map_codes.hpp"
 #include "../game/room_strings.hpp"
 #include "../tools/exception.hpp"
@@ -44,6 +45,14 @@
  * table, and map 241 has no sign in that table. With the bit clear, spawn
  * reads the global table, where 0xFE is the wooden sign. Sprite 0x21 on
  * this map is a creature that walks off its tile.
+ *
+ * Olen's nightmare still ends on its own timer. The bytes after that wait
+ * swap Inoa and warp to the Mayor's house. With Dream Sanity on, the timer
+ * warps back to the path beside his sign and does not set those flags.
+ *
+ * Wendell's dream still fights its boss the first time. The ending
+ * cutscene and the warp to his house are replaced by a warp to Inoa.
+ * The vanilla completion flag is not set, because the Inoa well reads it.
  */
 namespace
 {
@@ -508,6 +517,198 @@ namespace
         data.set_byte(C2_INSERT + dream_signs::SCRIPT_BYTES + 1, 0);
         retarget_olen(data);
     }
+
+    // Map 362 script B[2] waits for the Murgg ambush, then waits 5 * 120
+    // frames. That wait is the timer. The next 31 bytes take control, show
+    // text 130, SetMapVariant Inoa 162 to 364, FlagOff 0x00CC, FlagOn
+    // 0x00CD, and ChangeMap to map 366, the Mayor's house where Olen dies.
+    // Flag 0x00CD is what sends Jess to make the Bomb. None of that runs.
+    //
+    // The replacement stays the same length, so map 362 does not slide and
+    // the falcon chest at 0x4F9F570 stays where it is. Tile (8, 25) on
+    // Overworld C2 is the open path one tile east of the sign: walk 0,
+    // height 0, wall -1. The door portal is (5, 25), so landing there would
+    // walk back into the house. z is 0 because that path's height is 0.
+    // Transition 4 and sound 0x49 are the dream animation. PlayerGainControl
+    // runs first because this tail is what used to freeze Alundra for the
+    // cutscene, and the Mayor's house was what gave control back.
+    void leave_olens_nightmare(BinaryFile& data)
+    {
+        constexpr uint32_t TIMER = 0x4F9F215;
+        constexpr uint32_t EXIT = 0x4F9F21F;
+        constexpr uint8_t TIMER_BYTES[] = {
+            0x37, 0x78, 0x37, 0x78, 0x37, 0x78, 0x37, 0x78, 0x37, 0x78
+        };
+        constexpr uint8_t DEATH[] = {
+            0x10,
+            0x0D, 0x82, 0x00,
+            0x39,
+            0x1A, 0x00,
+            0x37, 0x3C,
+            0x00,
+            0x38, 0xA2, 0x00, 0x6C, 0x01,
+            0x00,
+            0x06, 0xCC, 0x00,
+            0x05, 0xCD, 0x00,
+            0x00,
+            0x53, 0x6E, 0x01, 0x07, 0x14, 0x01, 0x04, 0x49
+        };
+        static_assert(sizeof(DEATH) == 31);
+        static_assert(MAP_OVERWORLD_C2 == 10);
+
+        expect_bytes(data, TIMER, TIMER_BYTES, sizeof(TIMER_BYTES), "Olen's nightmare timer");
+        expect_bytes(data, EXIT, DEATH, sizeof(DEATH), "the vanilla Olen death cutscene");
+
+        uint8_t leave[sizeof(DEATH)] = {
+            0x11,
+            0x53,
+            static_cast<uint8_t>(MAP_OVERWORLD_C2 & 0xFF),
+            static_cast<uint8_t>((MAP_OVERWORLD_C2 >> 8) & 0xFF),
+            8, 25, 0,
+            dream_signs::DREAM_TRANSITION,
+            dream_signs::DREAM_SOUND,
+            0xFF,
+        };
+        for(size_t index = 10; index < sizeof(leave); ++index)
+            leave[index] = 0x01;
+        data.set_bytes(EXIT, leave, sizeof(leave));
+    }
+
+    // Map 44 script B[5] waits until Alundra stands on the boss tile
+    // (x=10, y=19 to 20), plays the intro, and fights until the boss
+    // entities are gone. The next 84 bytes are the ending: dialog 134,
+    // FlagOn 0x0663, and ChangeMap to map 179, his house. Map 44 has no
+    // SetMapVariant. The house warp is what would play the post-dream
+    // cutscene. Flag 0x0663 is what the Inoa well (map 475) reads to pick
+    // a story line, so it is not set. Flag 0x0667 is spare.
+    //
+    // The replacement stays the same length, so map 44 does not slide and
+    // the chests stay where they are. After the boss is gone, Alundra
+    // gains control and ChangeMaps to Inoa at (20, 20), z 10, the tile
+    // the A3 sign lands on. Transition 4 and sound 0x49 are the dream
+    // animation. The End at 0xB0041F stays, and B[6] on the next byte is
+    // left alone.
+    //
+    // The 11-byte area wait at the start of B[5] becomes a jump to a copy
+    // of that wait, placed after the new warp's End. Nothing else branches
+    // into those 11 bytes. If 0x0667 is already on, the copy warps out
+    // instead of starting the fight. The fight bytes between the two edits
+    // stay as they are, so the first visit still plays the battle. Doors
+    // opened with 0x0661 and 0x0662 stay open on a later visit.
+    void leave_wendells_dream(BinaryFile& data)
+    {
+        constexpr uint32_t GATE = 0xB00324;
+        constexpr uint32_t FIGHT = 0xB0032F;
+        constexpr uint32_t EXIT = 0xB003CB;
+        constexpr uint32_t EXIT_BYTES = 0xB0041F - EXIT;
+        const uint16_t BEATEN = FLAG_WENDELLS_DREAM_BOSS.event_code();
+        constexpr uint32_t LEAVE_BYTES = 13;
+        constexpr uint32_t CHECK_AT = LEAVE_BYTES;
+        constexpr uint32_t FLAG_AT = 24;
+        constexpr uint32_t GOTO_AT = 29;
+        constexpr uint8_t AREA[] = {
+            0x00,
+            0x3B, 0x0A, 0x0A, 0x13, 0x14, 0x08, 0x12,
+            0x04, 0xF8, 0xFF
+        };
+        constexpr uint8_t ENDING[] = {
+            0x37, 0x14,
+            0x00,
+            0x78, 0x55, 0x00, 0x00,
+            0x69, 0xA8, 0x00, 0x00, 0x01, 0x80, 0x00,
+            0x37, 0x28,
+            0x5A, 0x10, 0x60,
+            0x00,
+            0x37, 0x28,
+            0x5C, 0x10, 0x85, 0x01,
+            0x39,
+            0x37, 0x14,
+            0x86, 0x10, 0x78, 0x00,
+            0xBD, 0xD0, 0x01,
+            0x37, 0x64,
+            0x2E, 0x10,
+            0x00,
+            0x37, 0x28,
+            0x67, 0x81,
+            0x37, 0x3C,
+            0x00, 0x00,
+            0x09, 0x18,
+            0x37, 0x3C,
+            0x09, 0x08,
+            0x37, 0x3C,
+            0x09, 0x18,
+            0x37, 0x3C,
+            0x09, 0x00,
+            0x37, 0x3C,
+            0x00,
+            0x0D, 0x86, 0x01,
+            0x39,
+            0x00,
+            0x05, 0x63, 0x06,
+            0x53, 0xB3, 0x00, 0x11, 0x07, 0x01, 0x04, 0x49,
+            0x00, 0x00
+        };
+        static_assert(sizeof(AREA) == 11);
+        static_assert(FIGHT == GATE + sizeof(AREA));
+        static_assert(sizeof(ENDING) == EXIT_BYTES);
+        static_assert(EXIT_BYTES == 84);
+        static_assert(CHECK_AT + sizeof(AREA) == FLAG_AT);
+        static_assert(FLAG_AT + 5 == GOTO_AT);
+        static_assert(GOTO_AT + 3 <= EXIT_BYTES);
+        static_assert(MAP_INOA_RANDOMIZER == 241);
+        static_assert(MAP_INOA_RANDOMIZER == 0x00F1);
+
+        constexpr uint8_t FIGHT_HEAD[] = { 0x10 };
+        constexpr uint8_t SCRIPT_END[] = { 0xFF };
+        expect_bytes(data, GATE, AREA, sizeof(AREA), "Wendell's boss area check");
+        expect_bytes(data, FIGHT, FIGHT_HEAD, sizeof(FIGHT_HEAD), "Wendell's boss fight");
+        expect_bytes(data, EXIT, ENDING, sizeof(ENDING), "the vanilla Wendell ending cutscene");
+        expect_bytes(data, EXIT + EXIT_BYTES, SCRIPT_END, sizeof(SCRIPT_END), "the end of Wendell's boss script");
+
+        auto put_rel = [](uint8_t* at, int32_t relative)
+        {
+            if(relative < -32768 || relative > 32767)
+                throw RandomizerException("Wendell's dream branch does not fit in a script offset.");
+            const auto encoded = static_cast<uint16_t>(relative);
+            at[0] = static_cast<uint8_t>(encoded & 0xFF);
+            at[1] = static_cast<uint8_t>(encoded >> 8);
+        };
+
+        uint8_t leave[EXIT_BYTES];
+        for(size_t index = 0; index < sizeof(leave); ++index)
+            leave[index] = 0x01;
+        leave[0] = 0x05;
+        leave[1] = static_cast<uint8_t>(BEATEN & 0xFF);
+        leave[2] = static_cast<uint8_t>((BEATEN >> 8) & 0xFF);
+        leave[3] = 0x11;
+        leave[4] = 0x53;
+        leave[5] = static_cast<uint8_t>(MAP_INOA_RANDOMIZER & 0xFF);
+        leave[6] = static_cast<uint8_t>((MAP_INOA_RANDOMIZER >> 8) & 0xFF);
+        leave[7] = 20;
+        leave[8] = 20;
+        leave[9] = 10;
+        leave[10] = dream_signs::DREAM_TRANSITION;
+        leave[11] = dream_signs::DREAM_SOUND;
+        leave[12] = 0xFF;
+        for(size_t index = 0; index < sizeof(AREA); ++index)
+            leave[CHECK_AT + index] = AREA[index];
+        leave[FLAG_AT] = 0x30;
+        leave[FLAG_AT + 1] = leave[1];
+        leave[FLAG_AT + 2] = leave[2];
+        put_rel(leave + FLAG_AT + 3, -static_cast<int32_t>(FLAG_AT));
+        leave[GOTO_AT] = 0x02;
+        put_rel(leave + GOTO_AT + 1,
+                static_cast<int32_t>(FIGHT) - static_cast<int32_t>(EXIT + GOTO_AT));
+
+        uint8_t gate[sizeof(AREA)];
+        gate[0] = 0x02;
+        put_rel(gate + 1, static_cast<int32_t>(EXIT + CHECK_AT) - static_cast<int32_t>(GATE));
+        for(size_t index = 3; index < sizeof(gate); ++index)
+            gate[index] = 0x01;
+
+        data.set_bytes(GATE, gate, sizeof(gate));
+        data.set_bytes(EXIT, leave, sizeof(leave));
+    }
 }
 
 void PatchDreamEntrances::alter_datas_file(BinaryFile& data, const GameData&, const RandomizerWorld&)
@@ -517,4 +718,6 @@ void PatchDreamEntrances::alter_datas_file(BinaryFile& data, const GameData&, co
 
     place_inoa_signs(data);
     place_olen_script(data);
+    leave_olens_nightmare(data);
+    leave_wendells_dream(data);
 }
