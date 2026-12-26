@@ -786,17 +786,26 @@ namespace
         data.set_bytes(EXIT, leave, sizeof(leave));
     }
 
-    // Map 107 script B[1] keeps entity 0, the boss, active. B[2] is the
-    // south tile. Stepping on it sets 0x011C and ChangeMaps to map 240,
-    // his house. The house is the only other reader of 0x011C. Flag
-    // 0x066C is spare. B[2] does not check that the boss is dead, and
-    // neither does the replacement: the tile is the clear.
+    // Giles has two vanilla leaves, and both go to map 240, his house.
+    // The house reads 0x011C. Both replacements record spare flag 0x066C
+    // and warp to Inoa. The house flag stays clear.
     //
-    // B[1] is 14 bytes. The flag test fits once the opening double pulse
-    // is a single Activate, using the spare byte after its End. The
-    // 240-frame pulse stays, so the fight still restarts the boss on
-    // that timer. When 0x066C is already on, B[1] destroys entity 0
-    // instead. The south tile then warps to Inoa without the fight.
+    // On map 107, B[2] is the south tile. Stepping on it is a clear on
+    // its own, even while entity 0 is still alive. B[1] is 14 bytes. The
+    // flag test fits once the opening double pulse is a single Activate,
+    // using the spare byte after its End. The 240-frame pulse stays, so
+    // the fight still restarts entity 0 on that timer. When 0x066C is
+    // already on, B[1] destroys entity 0. The south tile then warps to
+    // Inoa.
+    //
+    // Map 449 is the Soul Leech, reached from a portal on map 106. B[1]
+    // covers the whole room. It waits for 0x800B, which the talk sets,
+    // then fights. The death tail used to ChangeMap to map 240 at (5, 44).
+    // It now records 0x066C and warps to Inoa. The opening wait becomes a
+    // jump to a copy parked after that warp's End, so a later visit leaves
+    // before the fight. LoadBgm at 0x61B2547 and B[2] at 0x61B25AC stay.
+    // The instruction before the death loop already returned control, and
+    // this tail leaves that as it is.
     void leave_giles_dream(BinaryFile& data)
     {
         constexpr uint32_t SPAWN = 0x1994630;
@@ -855,6 +864,51 @@ namespace
 
         data.set_bytes(SPAWN, spawn, sizeof(spawn));
         data.set_bytes(EXIT, leave, sizeof(leave));
+
+        constexpr uint32_t BOSS_GATE = 0x61B2544;
+        constexpr uint32_t BOSS_LOAD = 0x61B2547;
+        constexpr uint32_t BOSS_EXIT = 0x61B2595;
+        constexpr uint32_t BOSS_EXIT_BYTES = 23;
+        constexpr uint32_t BOSS_CAVE = 12;
+        constexpr uint8_t BOSS_WAIT[] = { 0x36, 0x0B, 0x80 };
+        constexpr uint8_t BOSS_ENDING[] = {
+            0x00,
+            0x78, 0x3D, 0x00, 0x05,
+            0x1C, 0x01,
+            0x10,
+            0x1A, 0x00,
+            0x53, 0xF0, 0x00, 0x05, 0x2C, 0x01, 0x04, 0x49,
+            0x00,
+            0xFF,
+            0x00, 0x00, 0x00
+        };
+        static_assert(sizeof(BOSS_WAIT) == 3);
+        static_assert(sizeof(BOSS_ENDING) == BOSS_EXIT_BYTES);
+        static_assert(BOSS_LOAD == BOSS_GATE + sizeof(BOSS_WAIT));
+        static_assert(BOSS_CAVE + 5 + 3 + 3 == BOSS_EXIT_BYTES);
+        constexpr uint8_t BOSS_NEXT[] = { 0x00, 0x2C, 0x00 };
+        expect_bytes(data, BOSS_GATE, BOSS_WAIT, sizeof(BOSS_WAIT), "the Soul Leech's talk wait");
+        expect_bytes(data, BOSS_EXIT, BOSS_ENDING, sizeof(BOSS_ENDING), "the vanilla Giles house warp");
+        expect_bytes(data, BOSS_EXIT + BOSS_EXIT_BYTES, BOSS_NEXT, sizeof(BOSS_NEXT), "the script after the Soul Leech");
+
+        uint8_t boss_gate[sizeof(BOSS_WAIT)];
+        boss_gate[0] = 0x02;
+        put_rel(boss_gate + 1, static_cast<int32_t>(BOSS_EXIT + BOSS_CAVE) - static_cast<int32_t>(BOSS_GATE));
+
+        uint8_t boss[BOSS_EXIT_BYTES] = {};
+        write_flag(boss, 0x05, BEATEN);
+        write_inoa_warp(boss + 3);
+        boss[11] = 0xFF;
+        write_flag(boss + BOSS_CAVE, 0x30, BEATEN);
+        put_rel(boss + BOSS_CAVE + 3, -static_cast<int32_t>(BOSS_CAVE));
+        boss[17] = 0x36;
+        boss[18] = 0x0B;
+        boss[19] = 0x80;
+        boss[20] = 0x02;
+        put_rel(boss + 21, static_cast<int32_t>(BOSS_LOAD) - static_cast<int32_t>(BOSS_EXIT + 20));
+
+        data.set_bytes(BOSS_GATE, boss_gate, sizeof(boss_gate));
+        data.set_bytes(BOSS_EXIT, boss, sizeof(boss));
     }
 
     // Map 109 script B[1] starts when Alundra enters the south rectangle

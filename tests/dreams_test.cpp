@@ -64,6 +64,11 @@ namespace
     constexpr uint32_t GILES_SPAWN_BYTES = 15;
     constexpr uint32_t GILES_EXIT = 0x199464C;
     constexpr uint32_t GILES_EXIT_BYTES = 15;
+    constexpr uint32_t GILES_BOSS_GATE = 0x61B2544;
+    constexpr uint32_t GILES_BOSS_LOAD = 0x61B2547;
+    constexpr uint32_t GILES_BOSS_EXIT = 0x61B2595;
+    constexpr uint32_t GILES_BOSS_EXIT_BYTES = 23;
+    constexpr uint32_t GILES_BOSS_CAVE = 12;
     constexpr uint32_t NESTUS_GATE = 0x1A0014C;
     constexpr uint32_t NESTUS_GATE_BYTES = 3;
     constexpr uint32_t NESTUS_MUSIC = 0x1A0014F;
@@ -150,6 +155,8 @@ namespace
             { ELENE_TAILS[3], ELENE_TAILS[3] + ELENE_TAIL_BYTES },
             { MEIA_STORY, MEIA_STORY + 3 },
             { MEIA_EXIT, MEIA_EXIT + MEIA_EXIT_BYTES },
+            { GILES_BOSS_GATE, GILES_BOSS_GATE + 3 },
+            { GILES_BOSS_EXIT, GILES_BOSS_EXIT + GILES_BOSS_EXIT_BYTES },
         };
         for(size_t index = 1; index < sizeof(edited) / sizeof(edited[0]); ++index)
             check(edited[index - 1].end <= edited[index].begin, "Dream exit windows are out of order");
@@ -543,6 +550,32 @@ namespace
         const uint16_t maps[] = { 240 };
         check_no_story(data, GILES_SPAWN, GILES_SPAWN + GILES_SPAWN_BYTES, flags, 1, maps, 1, "Giles's spawn");
         check_no_story(data, GILES_EXIT, GILES_EXIT + GILES_EXIT_BYTES, flags, 1, maps, 1, "Giles's exit");
+
+        check(data.get_byte(GILES_BOSS_LOAD) == 0xA6, "The Soul Leech music load was overwritten");
+        check(data.get_byte(GILES_BOSS_GATE) == 0x02, "The Soul Leech entry is not a jump to the flag test");
+        check(static_cast<uint32_t>(static_cast<int32_t>(GILES_BOSS_GATE) + script_rel(data, GILES_BOSS_GATE + 1))
+              == GILES_BOSS_EXIT + GILES_BOSS_CAVE,
+              "The Soul Leech entry does not reach the flag test");
+        check(data.get_byte(GILES_BOSS_EXIT) == 0x05, "The Soul Leech clear does not record the beaten boss");
+        check(data.get_word_le(GILES_BOSS_EXIT + 1) == beaten, "The Soul Leech clear writes the wrong flag");
+        check_inoa_warp(data, GILES_BOSS_EXIT + 3, "The Soul Leech clear");
+        check(data.get_byte(GILES_BOSS_EXIT + 11) == 0xFF, "The Soul Leech clear does not end the script");
+        const uint32_t cave = GILES_BOSS_EXIT + GILES_BOSS_CAVE;
+        check(data.get_byte(cave) == 0x30, "A beaten Soul Leech does not test the boss flag");
+        check(data.get_word_le(cave + 1) == beaten, "A beaten Soul Leech tests the wrong flag");
+        check(static_cast<uint32_t>(static_cast<int32_t>(cave) + script_rel(data, cave + 3)) == GILES_BOSS_EXIT,
+              "A beaten Soul Leech does not leave");
+        check(data.get_byte(cave + 5) == 0x36 && data.get_word_le(cave + 6) == 0x800B,
+              "The Soul Leech talk wait was not kept");
+        check(data.get_byte(cave + 8) == 0x02, "The Soul Leech fight does not resume");
+        check(static_cast<uint32_t>(static_cast<int32_t>(cave + 8) + script_rel(data, cave + 9)) == GILES_BOSS_LOAD,
+              "The Soul Leech fight does not resume at its music");
+        check(data.get_byte(GILES_BOSS_EXIT + GILES_BOSS_EXIT_BYTES) == 0x00
+              && data.get_byte(GILES_BOSS_EXIT + GILES_BOSS_EXIT_BYTES + 1) == 0x2C,
+              "The script after the Soul Leech was overwritten");
+        check_no_story(data, GILES_BOSS_GATE, GILES_BOSS_GATE + 3, flags, 1, maps, 1, "The Soul Leech entry");
+        check_no_story(data, GILES_BOSS_EXIT, GILES_BOSS_EXIT + GILES_BOSS_EXIT_BYTES, flags, 1, maps, 1,
+                       "The Soul Leech clear");
     }
 
     void check_nestus_exit(const BinaryFile& data)
