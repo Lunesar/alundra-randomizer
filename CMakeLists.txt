@@ -198,7 +198,10 @@ foreach(test IN ITEMS
         shopsanity_option_test
         dreamsanity_option_test
         softlock_entrance_test
-        dreams_test)
+        dreams_test
+        data_integrity_test)
     add_executable(${test} tests/${test}.cpp)
     target_link_libraries(${test} PRIVATE randomizer)
 endforeach()
+target_compile_definitions(data_integrity_test PRIVATE
+        "MODEL_DATA_DIR=\"${CMAKE_SOURCE_DIR}/src/model/data\"")
