@@ -1061,11 +1061,13 @@ namespace
     // later visit has to satisfy the same tile again. There is no boss
     // and no beaten flag.
     //
-    // Map 440 script C[25] is a conversation on the hub the sign lands
-    // on. Its last FlagOn is 0x01E4, which the entry house and two town
-    // maps read. That instruction becomes Nop. Flag 0x020A, set on the
-    // previous line, is read only on map 440 and stays so a solved
-    // switch can stay solved.
+    // Map 440 script C[25] is the I Spy goodbye on the hub. After the
+    // dialog it sets 0x020A, sets 0x01E4, and deactivates Meia. 0x01E4
+    // is read by the entry house and two town maps. Three Breaks take
+    // its place. Break yields one frame and the script continues into
+    // DeactivateEntity. Byte 0x01 is the Data Logic Error halt, and the
+    // program counter stays on that byte. 0x020A is read only on map
+    // 440 and stays, so a solved switch can stay solved.
     void leave_meias_dream(BinaryFile& data)
     {
         constexpr uint32_t EXIT = 0x5FF7485;
@@ -1097,9 +1099,9 @@ namespace
         write_inoa_warp(leave + 1);
         leave[9] = 0xFF;
 
-        constexpr uint8_t NOPS[] = { 0x01, 0x01, 0x01 };
+        constexpr uint8_t SKIP_STORY[] = { 0x00, 0x00, 0x00 };
         data.set_bytes(EXIT, leave, sizeof(leave));
-        data.set_bytes(STORY, NOPS, sizeof(NOPS));
+        data.set_bytes(STORY, SKIP_STORY, sizeof(SKIP_STORY));
     }
 
     // Each Hidden Eye arena, maps 435–438, ends its talk by setting

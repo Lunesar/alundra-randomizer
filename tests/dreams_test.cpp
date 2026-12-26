@@ -655,9 +655,9 @@ namespace
             check(data.get_byte(address) == 0x01, "Meia's house warp was not fully replaced");
         check(data.get_byte(MEIA_STORY - 3) == 0x05 && data.get_word_le(MEIA_STORY - 2) == 0x020A,
               "Meia's puzzle flag was removed");
-        check(data.get_byte(MEIA_STORY) == 0x01 && data.get_byte(MEIA_STORY + 1) == 0x01
-              && data.get_byte(MEIA_STORY + 2) == 0x01,
-              "Meia's story flag is still set by the hub conversation");
+        check(data.get_byte(MEIA_STORY) == 0x00 && data.get_byte(MEIA_STORY + 1) == 0x00
+              && data.get_byte(MEIA_STORY + 2) == 0x00,
+              "Meia's I Spy goodbye does not skip the story flag");
         check(data.get_byte(MEIA_STORY + 3) == 0x19, "Meia's conversation no longer dismisses the speaker");
         const uint16_t flags[] = { 0x0211, 0x067E, 0x01E4 };
         const uint16_t maps[] = { 393 };
