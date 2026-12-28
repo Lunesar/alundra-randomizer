@@ -38,7 +38,7 @@ const std::vector<std::string> RESTOCK_SHELVES = {
 
 // Dream chests load with the JSON and leave the world unless dreamSanity is on.
 // These tests omit that key, so both the on and off cases drop them.
-constexpr size_t DREAM_CHESTS = 41;
+constexpr size_t DREAM_CHESTS = 39;
 
 constexpr uint32_t EXE_LOAD = 0x80020000;
 constexpr uint32_t EXE_SIZE = 0xB0000;

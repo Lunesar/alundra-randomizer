@@ -129,12 +129,6 @@ constexpr Flag FLAG_TARNS_MANOR_TABLE = Flag(0xD3AB, 1);
 // Dream Life Vessel (0x0706) and is not spare.
 constexpr Flag FLAG_OLENS_NIGHTMARE_FALCON = Flag(0xD414, 3);
 
-// Event code 0x0705. Elene's Dream map 54, the right herb on the column reached
-// from Meia's head (record 0xD67234, x=76). Retail shares 0x0428 with the chest
-// one tile left, so opening either emptied both. PatchDreamChestFlags gives
-// this chest its own bit. The left chest keeps 0x0428. New game leaves this clear.
-constexpr Flag FLAG_ELENES_DREAM_FIRE_COLUMN_RIGHT = Flag(0xD414, 5);
-
 // Spare boss-beaten bits. PatchDreams sets the bit when that
 // dream's boss is cleared, then warps to Inoa. A later visit that
 // reaches the boss warps out without the fight. New game leaves the

@@ -18,10 +18,6 @@ namespace
 
 constexpr uint32_t OLEN_FLAG = 0x4F9F580;
 constexpr uint32_t OLEN_ITEM = 0x4F9F582;
-constexpr uint32_t ELENE_LEFT_FLAG = 0xD67230;
-constexpr uint32_t ELENE_RIGHT_FLAG = 0xD67244;
-constexpr uint32_t ELENE_RIGHT_ITEM = 0xD67246;
-constexpr uint16_t SHARED_ELENE = 0x0428;
 
 const std::string OLEN_FALCON =
     "Olen's Nightmare: Chest dropped after killing the 4 Murggs (timed) (Gilded Falcon)";
@@ -98,7 +94,7 @@ void test_option_defaults_off_and_roundtrips(const GameData& game_data, const Ra
 void test_world_filters_dream_chests(const GameData& game_data)
 {
     RandomizerWorld loaded(game_data);
-    expect(count_if(loaded, &ItemSource::dreamsanity) == 41, "JSON did not load 41 dream chests");
+    expect(count_if(loaded, &ItemSource::dreamsanity) == 39, "JSON did not load 39 dream chests");
     expect(count_if(loaded, &ItemSource::shopsanity) == 7, "JSON did not load 7 Shop Sanity shelves");
     expect(loaded.item_source(OLEN_FALCON)->event_code() == FLAG_OLENS_NIGHTMARE_FALCON.event_code(),
            "Olen's falcon is not event code 0x0703");
@@ -107,7 +103,7 @@ void test_world_filters_dream_chests(const GameData& game_data)
     RandomizerWorld kept(game_data);
     RandomizerOptions on = options_from(options_json(true, false), game_data, kept);
     kept.apply_options(on, game_data);
-    expect(count_if(kept, &ItemSource::dreamsanity) == 41, "Dream Sanity on removed dream chests");
+    expect(count_if(kept, &ItemSource::dreamsanity) == 39, "Dream Sanity on removed dream chests");
     expect(count_if(kept, &ItemSource::shopsanity) == 0, "Dream Sanity on kept Shop Sanity shelves");
     expect(kept.item_source(OLEN_FALCON)->dreamsanity(), "Olen's falcon was dropped while Dream Sanity was on");
 
@@ -115,7 +111,7 @@ void test_world_filters_dream_chests(const GameData& game_data)
     const size_t before = dropped.item_sources().size();
     RandomizerOptions off = options_from(options_json(false, true), game_data, dropped);
     dropped.apply_options(off, game_data);
-    expect(dropped.item_sources().size() == before - 41, "Dream Sanity off did not drop 41 chests");
+    expect(dropped.item_sources().size() == before - 39, "Dream Sanity off did not drop 39 chests");
     expect(count_if(dropped, &ItemSource::dreamsanity) == 0, "Dream Sanity off left a dream chest");
     expect(count_if(dropped, &ItemSource::shopsanity) == 7, "Dream Sanity off removed Shop Sanity shelves");
     bool olen_gone = false;
@@ -133,7 +129,7 @@ void test_world_filters_dream_chests(const GameData& game_data)
 void test_source_indices_survive_dropped_option_sources(const GameData& game_data)
 {
     // Dream chests sit before the unique shop shelves in item_source.json.
-    // Dropping the 41 dream chests must not shift indices for the shop shelves
+    // Dropping the 39 dream chests must not shift indices for the shop shelves
     // in apply_options() or options.to_json().
     {
         RandomizerWorld world(game_data);
@@ -211,16 +207,11 @@ void test_source_indices_survive_dropped_option_sources(const GameData& game_dat
     }
 }
 
-void test_patch_writes_the_two_collected_flags(const GameData& game_data, const RandomizerWorld& world)
+void test_patch_writes_olens_collected_flag(const GameData& game_data, const RandomizerWorld& world)
 {
-    // Olen's record sits later in DATAS.BIN than Elene's. The buffer has to
-    // cover the falcon item byte, not the smaller Elene offset.
     BinaryFile datas(std::vector<uint8_t>(OLEN_ITEM + 1, 0));
     datas.set_word_le(OLEN_FLAG, 0);
     datas.set_byte(OLEN_ITEM, 0x4F);
-    datas.set_word_le(ELENE_LEFT_FLAG, SHARED_ELENE);
-    datas.set_word_le(ELENE_RIGHT_FLAG, SHARED_ELENE);
-    datas.set_byte(ELENE_RIGHT_ITEM, 0x24);
 
     PatchDreamChestFlags patch;
     patch.alter_datas_file(datas, game_data, world);
@@ -229,11 +220,6 @@ void test_patch_writes_the_two_collected_flags(const GameData& game_data, const 
            "Olen's falcon flag was not written");
     expect(datas.get_word_le(OLEN_FLAG) == 0x0703, "Olen's falcon flag is not 0x0703");
     expect(datas.get_byte(OLEN_ITEM) == 0x4F, "Olen's falcon item byte was overwritten");
-    expect(datas.get_word_le(ELENE_LEFT_FLAG) == SHARED_ELENE, "Elene's left herb lost 0x0428");
-    expect(datas.get_word_le(ELENE_RIGHT_FLAG) == FLAG_ELENES_DREAM_FIRE_COLUMN_RIGHT.event_code(),
-           "Elene's right herb flag was not written");
-    expect(datas.get_word_le(ELENE_RIGHT_FLAG) == 0x0705, "Elene's right herb flag is not 0x0705");
-    expect(datas.get_byte(ELENE_RIGHT_ITEM) == 0x24, "Elene's right herb item byte was overwritten");
 
     bool rejected = false;
     try
@@ -258,7 +244,7 @@ int main()
         test_option_defaults_off_and_roundtrips(game_data, world);
         test_world_filters_dream_chests(game_data);
         test_source_indices_survive_dropped_option_sources(game_data);
-        test_patch_writes_the_two_collected_flags(game_data, world);
+        test_patch_writes_olens_collected_flag(game_data, world);
         std::cout << "Dream Sanity option tests passed." << std::endl;
         return 0;
     }

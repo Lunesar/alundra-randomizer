@@ -26,13 +26,13 @@ namespace
 {
 
 constexpr uint16_t FIRST_ID = 1;
-constexpr uint16_t LAST_ID = 373;
+constexpr uint16_t LAST_ID = 371;
 constexpr uint16_t FIRST_DREAM_CHEST = 314;
-constexpr uint16_t LAST_DREAM_CHEST = 354;
-constexpr uint16_t FIRST_DREAM_KEY = 355;
-constexpr uint16_t LAST_DREAM_KEY = 366;
-constexpr uint16_t FIRST_SHOP_SHELF = 367;
-constexpr uint16_t LAST_SHOP_SHELF = 373;
+constexpr uint16_t LAST_DREAM_CHEST = 352;
+constexpr uint16_t FIRST_DREAM_KEY = 353;
+constexpr uint16_t LAST_DREAM_KEY = 364;
+constexpr uint16_t FIRST_SHOP_SHELF = 365;
+constexpr uint16_t LAST_SHOP_SHELF = 371;
 constexpr size_t DREAM_NODE_COUNT = 8;
 
 void expect(bool condition, const std::string& message)
@@ -155,22 +155,22 @@ void test_option_groups_use_their_id_ranges(const Json& sources, const Json& unu
 {
     const std::vector<uint16_t> dream_chests = ids_where(sources, "dreamsanity");
     expect(dream_chests == range(FIRST_DREAM_CHEST, LAST_DREAM_CHEST),
-           "Dream Sanity chests are not ids 314..354: " + join(dream_chests));
+           "Dream Sanity chests are not ids 314..352: " + join(dream_chests));
 
     const std::vector<uint16_t> dream_keys = ids_where(unused, "dreamsanity");
     expect(dream_keys == range(FIRST_DREAM_KEY, LAST_DREAM_KEY),
-           "Dream keys are not ids 355..366: " + join(dream_keys));
+           "Dream keys are not ids 353..364: " + join(dream_keys));
 
     const std::vector<uint16_t> shelves = ids_where(sources, "shopsanity");
     expect(shelves == range(FIRST_SHOP_SHELF, LAST_SHOP_SHELF),
-           "Shop Sanity shelves are not ids 367..373: " + join(shelves));
+           "Shop Sanity shelves are not ids 365..371: " + join(shelves));
 
     expect(ids_where(unused, "shopsanity").empty(), "An unused entry is marked shopsanity");
     for(const Json* entry : tracked_entries(sources, unused))
         expect(!(flag(*entry, "dreamsanity") && flag(*entry, "shopsanity")),
                describe(*entry) + " is marked both dreamsanity and shopsanity");
 
-    // Dream chests sit before the unique shelves, so the shelves keep ids after 366.
+    // Dream chests sit before the unique shelves, so the shelves keep ids after 364.
     uint16_t last_dream_chest_position = 0;
     uint16_t first_shelf_position = static_cast<uint16_t>(sources.size());
     for(size_t i = 0; i < sources.size(); ++i)
