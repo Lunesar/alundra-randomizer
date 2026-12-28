@@ -939,7 +939,7 @@ namespace
         const std::vector<uint8_t> before(data.begin(), data.end());
         PatchDreams(false).alter_datas_file(data, game_data, world);
         check(std::memcmp(data.buffer_pointer(), before.data(), before.size()) == 0,
-              "Dream Sanity off changed DATAS.BIN");
+              "Dreamsanity off changed DATAS.BIN");
     }
 
     void check_after_cephas()

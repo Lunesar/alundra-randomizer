@@ -36,7 +36,7 @@ const std::vector<std::string> RESTOCK_SHELVES = {
     "Lurvy's Shop: Item #4 (Magic Elixyr)",
 };
 
-// Dream chests load with the JSON and leave the world unless dreamSanity is on.
+// Dream chests load with the JSON and leave the world unless dreamsanity is on.
 // These tests omit that key, so both the on and off cases drop them.
 constexpr size_t DREAM_CHESTS = 39;
 
@@ -61,7 +61,7 @@ Json options_json(bool shopsanity)
 {
     return {
         { "gameSettings", {
-            { "shopSanity", shopsanity },
+            { "shopsanity", shopsanity },
             { "startingGold", 9999 }
         }},
         { "randomizerSettings", {
@@ -107,26 +107,26 @@ void test_option_defaults_off(const GameData& game_data, const RandomizerWorld& 
         }}
     };
     RandomizerOptions options = options_from(json, game_data, world);
-    expect(!options.shopsanity(), "Omitting shopSanity did not stay off");
+    expect(!options.shopsanity(), "Omitting shopsanity did not stay off");
     expect(options.starting_gold() == 0, "Omitting startingGold did not stay 0");
 }
 
 void test_option_on_and_off_roundtrip(const GameData& game_data, const RandomizerWorld& world)
 {
     RandomizerOptions on = options_from(options_json(true), game_data, world);
-    expect(on.shopsanity(), "shopSanity true was read as off");
+    expect(on.shopsanity(), "shopsanity true was read as off");
     expect(on.starting_gold() == 9999, "startingGold 9999 was not kept");
 
     Json permalink_on = { { "permalink", on.permalink() } };
     RandomizerOptions from_on = options_from(permalink_on, game_data, world);
-    expect(from_on.shopsanity(), "Permalink dropped shopSanity on");
+    expect(from_on.shopsanity(), "Permalink dropped shopsanity on");
 
     RandomizerOptions off = options_from(options_json(false), game_data, world);
-    expect(!off.shopsanity(), "shopSanity false was read as on");
+    expect(!off.shopsanity(), "shopsanity false was read as on");
 
     Json permalink_off = { { "permalink", off.permalink() } };
     RandomizerOptions from_off = options_from(permalink_off, game_data, world);
-    expect(!from_off.shopsanity(), "Permalink dropped shopSanity off");
+    expect(!from_off.shopsanity(), "Permalink dropped shopsanity off");
 }
 
 void test_world_keeps_unique_shelves_when_on(const GameData& game_data)
@@ -134,16 +134,16 @@ void test_world_keeps_unique_shelves_when_on(const GameData& game_data)
     RandomizerWorld world(game_data);
     const size_t loaded = world.item_sources().size();
     expect(unique_count(world) == UNIQUE_SHELVES.size(),
-           "JSON did not load seven Shop Sanity shelves");
+           "JSON did not load seven Shopsanity shelves");
 
     RandomizerOptions options = options_from(options_json(true), game_data, world);
     world.apply_options(options, game_data);
     expect(world.item_sources().size() == loaded - DREAM_CHESTS,
-           "Shop Sanity on changed the source count by more than the dream chests");
+           "Shopsanity on changed the source count by more than the dream chests");
     expect(unique_count(world) == UNIQUE_SHELVES.size(),
-           "Shop Sanity on left the unique shelves unmarked");
+           "Shopsanity on left the unique shelves unmarked");
     for(const std::string& name : UNIQUE_SHELVES)
-        expect(has_source(world, name), "Shop Sanity on is missing " + name);
+        expect(has_source(world, name), "Shopsanity on is missing " + name);
 }
 
 void test_world_drops_unique_shelves_when_off(const GameData& game_data)
@@ -153,16 +153,16 @@ void test_world_drops_unique_shelves_when_off(const GameData& game_data)
     RandomizerOptions options = options_from(options_json(false), game_data, world);
     world.apply_options(options, game_data);
     expect(world.item_sources().size() == loaded - DREAM_CHESTS - UNIQUE_SHELVES.size(),
-           "Shop Sanity off did not drop the seven unique shelves");
-    expect(unique_count(world) == 0, "Shop Sanity off left unique shelves in the world");
+           "Shopsanity off did not drop the seven unique shelves");
+    expect(unique_count(world) == 0, "Shopsanity off left unique shelves in the world");
     for(const std::string& name : UNIQUE_SHELVES)
-        expect(!has_source(world, name), "Shop Sanity off still has " + name);
+        expect(!has_source(world, name), "Shopsanity off still has " + name);
     expect(has_source(world, "Naomi's Shop: Item #1 (Herbs)"),
-           "Shop Sanity off dropped a restocking shelf");
+           "Shopsanity off dropped a restocking shelf");
     expect(has_source(world, "Naomi's Shop: Item #4 (Life Vessel)"),
-           "Shop Sanity off dropped Naomi's one-time shelf");
+           "Shopsanity off dropped Naomi's one-time shelf");
     expect(has_source(world, "Lurvy's Shop: Item #5 (Leather Armor)"),
-           "Shop Sanity off dropped Lurvy's unique Item #5");
+           "Shopsanity off dropped Lurvy's unique Item #5");
 }
 
 bool file_has_word(const BinaryFile& exe, uint32_t word)
@@ -215,13 +215,13 @@ void test_patch_writes_unique_sprite_price_and_flag_on(const GameData& game_data
     const auto exe_path = std::filesystem::temp_directory_path() / "shopsanity_patch_test.exe";
     exe_bytes.save_as(exe_path);
 
-    PatchShopSanity shops(true);
+    PatchShopsanity shops(true);
     shops.alter_datas_file(datas, game_data, world);
 
     ItemSource* naomi_1 = world.item_source("Naomi's Shop: Item #1 (Herbs)");
     ItemSource* naomi_2 = world.item_source("Naomi's Shop: Item #2 (Strength Tonic)");
     expect(datas.get_byte(naomi_1->addresses().front()) == 0x5B,
-           "Naomi #1 restock give is not the Shop Sanity sentinel");
+           "Naomi #1 restock give is not the Shopsanity sentinel");
     expect(datas.get_byte(naomi_1->sprite_addresses().front()) == holy_sword->id() + 0x1E,
            "Naomi #1 still shows the restock sprite");
     expect(datas.get_word_le(naomi_1->price_addresses().front()) == holy_sword->gold_value(),
@@ -246,7 +246,7 @@ void test_patch_writes_unique_sprite_price_and_flag_on(const GameData& game_data
     exe.save_as(patched_path);
     BinaryFile patched(patched_path);
     expect(file_has_word(patched, FLAG_ON_JAL),
-           "Shop Sanity unique sale does not call FlagOn");
+           "Shopsanity unique sale does not call FlagOn");
 
     const uint32_t load = patched.get_long_le(0x18);
     const uint32_t expansion = EXE_LOAD - load;
@@ -278,6 +278,6 @@ int main()
         return 1;
     }
 
-    std::cout << "Shop Sanity option tests passed\n";
+    std::cout << "Shopsanity option tests passed\n";
     return 0;
 }

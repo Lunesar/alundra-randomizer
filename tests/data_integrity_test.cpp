@@ -18,7 +18,7 @@
 #include "../src/tools/json.hpp"
 
 // Checks the shipped model JSON files against each other: location ids, names,
-// addresses, event codes, nodes, regions, and the Dream Sanity and Shop Sanity
+// addresses, event codes, nodes, regions, and the Dreamsanity and Shopsanity
 // id ranges. item_sources_unused.json is not built into the randomizer, so it
 // is read from the source tree.
 
@@ -155,7 +155,7 @@ void test_option_groups_use_their_id_ranges(const Json& sources, const Json& unu
 {
     const std::vector<uint16_t> dream_chests = ids_where(sources, "dreamsanity");
     expect(dream_chests == range(FIRST_DREAM_CHEST, LAST_DREAM_CHEST),
-           "Dream Sanity chests are not ids 314..352: " + join(dream_chests));
+           "Dreamsanity chests are not ids 314..352: " + join(dream_chests));
 
     const std::vector<uint16_t> dream_keys = ids_where(unused, "dreamsanity");
     expect(dream_keys == range(FIRST_DREAM_KEY, LAST_DREAM_KEY),
@@ -163,7 +163,7 @@ void test_option_groups_use_their_id_ranges(const Json& sources, const Json& unu
 
     const std::vector<uint16_t> shelves = ids_where(sources, "shopsanity");
     expect(shelves == range(FIRST_SHOP_SHELF, LAST_SHOP_SHELF),
-           "Shop Sanity shelves are not ids 365..371: " + join(shelves));
+           "Shopsanity shelves are not ids 365..371: " + join(shelves));
 
     expect(ids_where(unused, "shopsanity").empty(), "An unused entry is marked shopsanity");
     for(const Json* entry : tracked_entries(sources, unused))
@@ -181,7 +181,7 @@ void test_option_groups_use_their_id_ranges(const Json& sources, const Json& unu
             first_shelf_position = std::min(first_shelf_position, static_cast<uint16_t>(i));
     }
     expect(last_dream_chest_position < first_shelf_position,
-           "A Shop Sanity shelf is listed before the Dream Sanity chests");
+           "A Shopsanity shelf is listed before the Dreamsanity chests");
 }
 
 void test_names_addresses_are_unique(const Json& sources, const Json& unused)
@@ -279,7 +279,7 @@ void test_dream_regions_can_be_hinted(const Json& sources, const Json& unused, c
         if(flag(*entry, "dreamsanity"))
             dream_nodes.insert((*entry)["nodeId"].get<std::string>());
     expect(dream_nodes.size() == DREAM_NODE_COUNT,
-           "Dream Sanity entries are in " + std::to_string(dream_nodes.size()) + " nodes, not 8");
+           "Dreamsanity entries are in " + std::to_string(dream_nodes.size()) + " nodes, not 8");
 
     for(const Json* entry : tracked_entries(sources, unused))
     {

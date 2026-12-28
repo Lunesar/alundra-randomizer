@@ -157,7 +157,7 @@ namespace dream_signs
 }
 
 /**
- * When Dream Sanity is on, signs in front of Wendell's, Kline's,
+ * When Dreamsanity is on, signs in front of Wendell's, Kline's,
  * Bonaire's, Myra's, Giles's, and Elene's houses in Inoa, plus a second
  * sign by Wendell's for Nestus, and the existing sign by Olen's house
  * on Overworld C2, ask whether to enter that dream. Bonaire also

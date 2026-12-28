@@ -36,8 +36,8 @@ Json options_json(bool dreamsanity, bool shopsanity)
 {
     return {
         { "gameSettings", {
-            { "dreamSanity", dreamsanity },
-            { "shopSanity", shopsanity }
+            { "dreamsanity", dreamsanity },
+            { "shopsanity", shopsanity }
         }},
         { "randomizerSettings", {
             { "startingInventory", { "Dagger", "Cloth Armor", "Short Boots" } }
@@ -69,33 +69,33 @@ void test_option_defaults_off_and_roundtrips(const GameData& game_data, const Ra
         }}
     };
     RandomizerOptions defaults = options_from(omitted, game_data, world);
-    expect(!defaults.dreamsanity(), "Omitting dreamSanity did not stay off");
-    expect(!defaults.shopsanity(), "Omitting shopSanity did not stay off");
+    expect(!defaults.dreamsanity(), "Omitting dreamsanity did not stay off");
+    expect(!defaults.shopsanity(), "Omitting shopsanity did not stay off");
 
     RandomizerOptions on = options_from(options_json(true, false), game_data, world);
-    expect(on.dreamsanity(), "dreamSanity true was read as off");
-    expect(!on.shopsanity(), "shopSanity was turned on with dreamSanity");
+    expect(on.dreamsanity(), "dreamsanity true was read as off");
+    expect(!on.shopsanity(), "shopsanity was turned on with dreamsanity");
 
     Json permalink_on = { { "permalink", on.permalink() } };
     RandomizerOptions from_on = options_from(permalink_on, game_data, world);
-    expect(from_on.dreamsanity(), "Permalink dropped dreamSanity on");
-    expect(!from_on.shopsanity(), "Permalink turned shopSanity on");
+    expect(from_on.dreamsanity(), "Permalink dropped dreamsanity on");
+    expect(!from_on.shopsanity(), "Permalink turned shopsanity on");
 
     RandomizerOptions off = options_from(options_json(false, true), game_data, world);
-    expect(!off.dreamsanity(), "dreamSanity false was read as on");
-    expect(off.shopsanity(), "shopSanity true was read as off");
+    expect(!off.dreamsanity(), "dreamsanity false was read as on");
+    expect(off.shopsanity(), "shopsanity true was read as off");
 
     Json permalink_off = { { "permalink", off.permalink() } };
     RandomizerOptions from_off = options_from(permalink_off, game_data, world);
-    expect(!from_off.dreamsanity(), "Permalink dropped dreamSanity off");
-    expect(from_off.shopsanity(), "Permalink dropped shopSanity on");
+    expect(!from_off.dreamsanity(), "Permalink dropped dreamsanity off");
+    expect(from_off.shopsanity(), "Permalink dropped shopsanity on");
 }
 
 void test_world_filters_dream_chests(const GameData& game_data)
 {
     RandomizerWorld loaded(game_data);
     expect(count_if(loaded, &ItemSource::dreamsanity) == 39, "JSON did not load 39 dream chests");
-    expect(count_if(loaded, &ItemSource::shopsanity) == 7, "JSON did not load 7 Shop Sanity shelves");
+    expect(count_if(loaded, &ItemSource::shopsanity) == 7, "JSON did not load 7 Shopsanity shelves");
     expect(loaded.item_source(OLEN_FALCON)->event_code() == FLAG_OLENS_NIGHTMARE_FALCON.event_code(),
            "Olen's falcon is not event code 0x0703");
     expect(loaded.item_source(WENDELL_HERBS)->id() == 314, "Wendell's first chest is not id 314");
@@ -103,17 +103,17 @@ void test_world_filters_dream_chests(const GameData& game_data)
     RandomizerWorld kept(game_data);
     RandomizerOptions on = options_from(options_json(true, false), game_data, kept);
     kept.apply_options(on, game_data);
-    expect(count_if(kept, &ItemSource::dreamsanity) == 39, "Dream Sanity on removed dream chests");
-    expect(count_if(kept, &ItemSource::shopsanity) == 0, "Dream Sanity on kept Shop Sanity shelves");
-    expect(kept.item_source(OLEN_FALCON)->dreamsanity(), "Olen's falcon was dropped while Dream Sanity was on");
+    expect(count_if(kept, &ItemSource::dreamsanity) == 39, "Dreamsanity on removed dream chests");
+    expect(count_if(kept, &ItemSource::shopsanity) == 0, "Dreamsanity on kept Shopsanity shelves");
+    expect(kept.item_source(OLEN_FALCON)->dreamsanity(), "Olen's falcon was dropped while Dreamsanity was on");
 
     RandomizerWorld dropped(game_data);
     const size_t before = dropped.item_sources().size();
     RandomizerOptions off = options_from(options_json(false, true), game_data, dropped);
     dropped.apply_options(off, game_data);
-    expect(dropped.item_sources().size() == before - 39, "Dream Sanity off did not drop 39 chests");
-    expect(count_if(dropped, &ItemSource::dreamsanity) == 0, "Dream Sanity off left a dream chest");
-    expect(count_if(dropped, &ItemSource::shopsanity) == 7, "Dream Sanity off removed Shop Sanity shelves");
+    expect(dropped.item_sources().size() == before - 39, "Dreamsanity off did not drop 39 chests");
+    expect(count_if(dropped, &ItemSource::dreamsanity) == 0, "Dreamsanity off left a dream chest");
+    expect(count_if(dropped, &ItemSource::shopsanity) == 7, "Dreamsanity off removed Shopsanity shelves");
     bool olen_gone = false;
     try
     {
@@ -123,7 +123,7 @@ void test_world_filters_dream_chests(const GameData& game_data)
     {
         olen_gone = true;
     }
-    expect(olen_gone, "Olen's falcon was still a location with Dream Sanity off");
+    expect(olen_gone, "Olen's falcon was still a location with Dreamsanity off");
 }
 
 void test_source_indices_survive_dropped_option_sources(const GameData& game_data)
@@ -185,7 +185,7 @@ void test_source_indices_survive_dropped_option_sources(const GameData& game_dat
                "to_json emitted a dropped dream chest in itemSourcesWithoutProgression");
     }
 
-    // Naming a disabled shop shelf while Dream Sanity is on must also be ignored.
+    // Naming a disabled shop shelf while Dreamsanity is on must also be ignored.
     {
         RandomizerWorld world(game_data);
         Json json = options_json(true, false);
@@ -245,7 +245,7 @@ int main()
         test_world_filters_dream_chests(game_data);
         test_source_indices_survive_dropped_option_sources(game_data);
         test_patch_writes_olens_collected_flag(game_data, world);
-        std::cout << "Dream Sanity option tests passed." << std::endl;
+        std::cout << "Dreamsanity option tests passed." << std::endl;
         return 0;
     }
     catch(const std::exception& error)

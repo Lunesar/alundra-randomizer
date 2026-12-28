@@ -81,10 +81,10 @@ private:
     /// The patcher does not read it.
     std::optional<uint16_t> _event_code;
 
-    /// A one-time unique shelf that exists only while Shop Sanity is on.
+    /// A one-time unique shelf that exists only while Shopsanity is on.
     bool _shopsanity = false;
 
-    /// A dream or nightmare chest that exists only while Dream Sanity is on.
+    /// A dream or nightmare chest that exists only while Dreamsanity is on.
     bool _dreamsanity = false;
 
 public:

@@ -70,8 +70,8 @@ private:
     bool _shopsanity = false;
 
     /// Dream and nightmare chests. Off leaves them out of the item pool.
-    /// The bit is packed after shopSanity, so an older permalink that ends on
-    /// the shopSanity bit still loads with this off.
+    /// The bit is packed after shopsanity, so an older permalink that ends on
+    /// the shopsanity bit still loads with this off.
     /// FIXME(1.5.0): pack and unpack this with the other game-setting bools.
     bool _dreamsanity = false;
 

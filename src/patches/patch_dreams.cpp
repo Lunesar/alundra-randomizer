@@ -47,7 +47,7 @@
  * this map is a creature that walks off its tile.
  *
  * Olen's nightmare still ends on its own timer. The bytes after that wait
- * swap Inoa and warp to the Mayor's house. With Dream Sanity on, the timer
+ * swap Inoa and warp to the Mayor's house. With Dreamsanity on, the timer
  * warps back to the path beside his sign and does not set those flags.
  *
  * Wendell's dream still fights its boss the first time. The ending

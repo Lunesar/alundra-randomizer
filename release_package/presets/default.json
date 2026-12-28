@@ -41,7 +41,7 @@
 
         // One-time unique purchases in front of restocking shelves at Naomi's
         // and Lurvy's. Off leaves those shelves restocking from the first visit.
-        "shopSanity": false
+        "shopsanity": false
     },
 
     "randomizerSettings": {

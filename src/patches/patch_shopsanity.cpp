@@ -37,9 +37,9 @@ namespace
     constexpr uint32_t DIALOG_WORDS[] = { 0x00708021, 0x0C020FDD };
 }
 
-PatchShopSanity::PatchShopSanity(bool enabled) : _enabled(enabled) {}
+PatchShopsanity::PatchShopsanity(bool enabled) : _enabled(enabled) {}
 
-void PatchShopSanity::alter_datas_file(BinaryFile& data, const GameData&, const RandomizerWorld& world)
+void PatchShopsanity::alter_datas_file(BinaryFile& data, const GameData&, const RandomizerWorld& world)
 {
     if(!_enabled)
         return;
@@ -51,17 +51,17 @@ void PatchShopSanity::alter_datas_file(BinaryFile& data, const GameData&, const 
         ItemSource* unique = world.item_source(std::string(shelf.unique_name));
         if(restock->addresses().empty())
         {
-            throw RandomizerException(std::string("Shop Sanity missing restock give for ")
+            throw RandomizerException(std::string("Shopsanity missing restock give for ")
                                       + shelf.restock_name);
         }
         if(restock->sprite_addresses().empty())
         {
-            throw RandomizerException(std::string("Shop Sanity missing restock sprite for ")
+            throw RandomizerException(std::string("Shopsanity missing restock sprite for ")
                                       + shelf.restock_name);
         }
         if(restock->price_addresses().empty())
         {
-            throw RandomizerException(std::string("Shop Sanity missing restock price for ")
+            throw RandomizerException(std::string("Shopsanity missing restock price for ")
                                       + shelf.restock_name);
         }
 
@@ -92,7 +92,7 @@ void PatchShopSanity::alter_datas_file(BinaryFile& data, const GameData&, const 
             row.unique_price = unique->item()->gold_value();
         }
         else
-            throw RandomizerException(std::string("Shop Sanity unique has no item: ") + shelf.unique_name);
+            throw RandomizerException(std::string("Shopsanity unique has no item: ") + shelf.unique_name);
 
         row.unique_sprite = static_cast<uint8_t>(row.unique_item + 0x1E);
         unique->price_addresses(restock->price_addresses());
@@ -105,16 +105,16 @@ void PatchShopSanity::alter_datas_file(BinaryFile& data, const GameData&, const 
     }
 }
 
-void PatchShopSanity::alter_exe_file(PsxExeFile& exe, const GameData&, const RandomizerWorld&)
+void PatchShopsanity::alter_exe_file(PsxExeFile& exe, const GameData&, const RandomizerWorld&)
 {
     if(!_enabled || _rows.empty())
         return;
 
-    expect_jal(exe, SHOP_RECEIVE_CALL, "Shop Sanity expected a jal at the shop receive call.");
-    expect_words(exe, NINE_A_SLT, NINE_A_WORDS, 2, "Shop Sanity 9A gold check");
-    expect_words(exe, NINE_NINE_SLT, NINE_NINE_WORDS, 2, "Shop Sanity 99 gold charge");
-    expect_words(exe, SPRITE_LBU, SPRITE_WORDS, 1, "Shop Sanity entity sprite load");
-    expect_words(exe, DIALOG_ADDU, DIALOG_WORDS, 2, "Shop Sanity clerk dialog lookup");
+    expect_jal(exe, SHOP_RECEIVE_CALL, "Shopsanity expected a jal at the shop receive call.");
+    expect_words(exe, NINE_A_SLT, NINE_A_WORDS, 2, "Shopsanity 9A gold check");
+    expect_words(exe, NINE_NINE_SLT, NINE_NINE_WORDS, 2, "Shopsanity 99 gold charge");
+    expect_words(exe, SPRITE_LBU, SPRITE_WORDS, 1, "Shopsanity entity sprite load");
+    expect_words(exe, DIALOG_ADDU, DIALOG_WORDS, 2, "Shopsanity clerk dialog lookup");
 
     const uint32_t site_word = exe.get_long_le(SHOP_RECEIVE_CALL);
     const uint32_t continue_va = 0x80000000u | ((site_word & 0x03FFFFFFu) << 2);
@@ -152,7 +152,7 @@ void PatchShopSanity::alter_exe_file(PsxExeFile& exe, const GameData&, const Ran
     set_jal_then_nop(exe, DIALOG_ADDU, dialog);
 }
 
-std::vector<PatchShopSanity::Shelf> PatchShopSanity::all_shelves()
+std::vector<PatchShopsanity::Shelf> PatchShopsanity::all_shelves()
 {
     return {
         { "Naomi's Shop: Item #1 unique", "Naomi's Shop: Item #1 (Herbs)",
@@ -172,7 +172,7 @@ std::vector<PatchShopSanity::Shelf> PatchShopSanity::all_shelves()
     };
 }
 
-std::string PatchShopSanity::format_offer(Offer offer, const std::string& name, const std::string& price)
+std::string PatchShopsanity::format_offer(Offer offer, const std::string& name, const std::string& price)
 {
     switch(offer)
     {
@@ -206,15 +206,15 @@ std::string PatchShopSanity::format_offer(Offer offer, const std::string& name, 
                 R"(\C)" + name + R"( costs )" + price +
                 R"( Gilder. Ya still in the market for one?\0100\Y)").format();
     }
-    throw RandomizerException("Shop Sanity missing clerk line.");
+    throw RandomizerException("Shopsanity missing clerk line.");
 }
 
-uint32_t PatchShopSanity::aligned_cstring_size(const std::string& text)
+uint32_t PatchShopsanity::aligned_cstring_size(const std::string& text)
 {
     return (static_cast<uint32_t>(text.size()) + 4u) & ~3u;
 }
 
-void PatchShopSanity::append_cstring_aligned(MipsCode& code, const std::string& text)
+void PatchShopsanity::append_cstring_aligned(MipsCode& code, const std::string& text)
 {
     code.insert(code.end(), text.begin(), text.end());
     code.add_byte(0);
@@ -222,7 +222,7 @@ void PatchShopSanity::append_cstring_aligned(MipsCode& code, const std::string& 
         code.add_byte(0);
 }
 
-void PatchShopSanity::expect_words(const PsxExeFile& exe, uint32_t address, const uint32_t* words,
+void PatchShopsanity::expect_words(const PsxExeFile& exe, uint32_t address, const uint32_t* words,
                                    size_t count, const char* site)
 {
     for(size_t index = 0; index < count; ++index)
@@ -235,25 +235,25 @@ void PatchShopSanity::expect_words(const PsxExeFile& exe, uint32_t address, cons
     }
 }
 
-void PatchShopSanity::expect_jal(const PsxExeFile& exe, uint32_t address, const char* message)
+void PatchShopsanity::expect_jal(const PsxExeFile& exe, uint32_t address, const char* message)
 {
     if((exe.get_long_le(address) >> 26) != 3)
         throw RandomizerException(message);
 }
 
-void PatchShopSanity::set_jal(PsxExeFile& exe, uint32_t address, uint32_t target, bool delay_nop)
+void PatchShopsanity::set_jal(PsxExeFile& exe, uint32_t address, uint32_t target, bool delay_nop)
 {
     MipsCode site;
     site.jal(target, delay_nop);
     exe.set_code(address, site);
 }
 
-void PatchShopSanity::set_jal_then_nop(PsxExeFile& exe, uint32_t address, uint32_t target)
+void PatchShopsanity::set_jal_then_nop(PsxExeFile& exe, uint32_t address, uint32_t target)
 {
     set_jal(exe, address, target, true);
 }
 
-void PatchShopSanity::emit_if_bought(MipsCode& code, uint16_t flag, const std::string& bought)
+void PatchShopsanity::emit_if_bought(MipsCode& code, uint16_t flag, const std::string& bought)
 {
     code.set_(reg_AT, EVENT_FLAGS);
     code.lb(reg_T0, reg_AT, static_cast<uint16_t>(flag >> 3));
@@ -261,13 +261,13 @@ void PatchShopSanity::emit_if_bought(MipsCode& code, uint16_t flag, const std::s
     code.bne(reg_T1, reg_ZERO, bought);
 }
 
-void PatchShopSanity::emit_load_map(MipsCode& code, const MipsRegister& dest)
+void PatchShopsanity::emit_load_map(MipsCode& code, const MipsRegister& dest)
 {
     code.set_(dest, LOADED_MAP);
     code.lw(dest, dest);
 }
 
-MipsCode PatchShopSanity::emit_receive_helper(uint32_t continue_va) const
+MipsCode PatchShopsanity::emit_receive_helper(uint32_t continue_va) const
 {
     MipsCode code;
     for(size_t i = 0; i < _rows.size(); ++i)
@@ -290,7 +290,7 @@ MipsCode PatchShopSanity::emit_receive_helper(uint32_t continue_va) const
     return code;
 }
 
-MipsCode PatchShopSanity::emit_adjust_price() const
+MipsCode PatchShopsanity::emit_adjust_price() const
 {
     MipsCode code;
     code.lw(reg_T0, reg_S0);
@@ -330,7 +330,7 @@ MipsCode PatchShopSanity::emit_adjust_price() const
     return code;
 }
 
-MipsCode PatchShopSanity::emit_nine_a_wrap(uint32_t adjust)
+MipsCode PatchShopsanity::emit_nine_a_wrap(uint32_t adjust)
 {
     MipsCode code;
     code.addiu(reg_SP, static_cast<uint16_t>(-16));
@@ -349,7 +349,7 @@ MipsCode PatchShopSanity::emit_nine_a_wrap(uint32_t adjust)
     return code;
 }
 
-MipsCode PatchShopSanity::emit_flag_on_sale() const
+MipsCode PatchShopsanity::emit_flag_on_sale() const
 {
     MipsCode code;
     code.addiu(reg_SP, static_cast<uint16_t>(-8));
@@ -384,7 +384,7 @@ MipsCode PatchShopSanity::emit_flag_on_sale() const
     return code;
 }
 
-MipsCode PatchShopSanity::emit_nine_nine_wrap(uint32_t adjust, uint32_t flag_on_sale)
+MipsCode PatchShopsanity::emit_nine_nine_wrap(uint32_t adjust, uint32_t flag_on_sale)
 {
     MipsCode code;
     code.addiu(reg_SP, static_cast<uint16_t>(-16));
@@ -407,7 +407,7 @@ MipsCode PatchShopSanity::emit_nine_nine_wrap(uint32_t adjust, uint32_t flag_on_
     return code;
 }
 
-MipsCode PatchShopSanity::emit_sprite_helper() const
+MipsCode PatchShopsanity::emit_sprite_helper() const
 {
     MipsCode code;
     // Spawn keeps the DATAS record in s0 and the entity index in s5.
@@ -434,7 +434,7 @@ MipsCode PatchShopSanity::emit_sprite_helper() const
     return code;
 }
 
-MipsCode PatchShopSanity::emit_dialog_helper(const std::vector<uint32_t>& restock_text_va) const
+MipsCode PatchShopsanity::emit_dialog_helper(const std::vector<uint32_t>& restock_text_va) const
 {
     MipsCode code;
     code.addiu(reg_SP, static_cast<uint16_t>(-8));

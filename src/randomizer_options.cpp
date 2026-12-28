@@ -138,8 +138,8 @@ Json RandomizerOptions::to_json(const GameData& game_data, const RandomizerWorld
     json["gameSettings"]["startingGold"] = _starting_gold;
     json["gameSettings"]["casinoWinCountForLastReward"] = _casino_win_count_for_last_reward;
     json["gameSettings"]["gameplayShoulderEquipment"] = _gameplay_shoulder_equipment;
-    json["gameSettings"]["shopSanity"] = _shopsanity;
-    json["gameSettings"]["dreamSanity"] = _dreamsanity;
+    json["gameSettings"]["shopsanity"] = _shopsanity;
+    json["gameSettings"]["dreamsanity"] = _dreamsanity;
 
     // Randomizer settings
     json["randomizerSettings"]["allowSpoilerLog"] = _allow_spoiler_log;
@@ -215,9 +215,9 @@ void RandomizerOptions::apply_game_settings_json(const Json& json)
             _casino_win_count_for_last_reward = value;
         else if(key == "gameplayShoulderEquipment")
             _gameplay_shoulder_equipment = value;
-        else if(key == "shopSanity")
+        else if(key == "shopsanity")
             _shopsanity = value;
-        else if(key == "dreamSanity")
+        else if(key == "dreamsanity")
             _dreamsanity = value;
         else
             throw RandomizerException("Unknown key '" + key + "' in preset game settings JSON");
@@ -394,8 +394,8 @@ std::string RandomizerOptions::permalink() const
     bitpack.pack_vector(_item_sources_without_progression);
     bitpack.pack_vector(_starting_inventory);
     // FIXME(1.5.0): stop packing these as trailing bits.
-    // dreamSanity follows shopSanity so a permalink that only has the shop bit
-    // still parses, and dreamSanity stays off.
+    // dreamsanity follows shopsanity so a permalink that only has the shop bit
+    // still parses, and dreamsanity stays off.
     bitpack.pack(_shopsanity);
     bitpack.pack(_dreamsanity);
 

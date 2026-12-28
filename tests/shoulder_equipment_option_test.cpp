@@ -76,30 +76,30 @@ void test_omitted_flag_keeps_the_loaded_value(const GameData& game_data, const R
 void test_shopsanity_permalink_roundtrips(const GameData& game_data, const RandomizerWorld& world)
 {
     Json on_json = {
-        { "gameSettings", { { "shopSanity", true } } },
+        { "gameSettings", { { "shopsanity", true } } },
         { "randomizerSettings", {
             { "startingInventory", { "Dagger", "Cloth Armor", "Short Boots" } }
         }}
     };
     RandomizerOptions authored_on = options_from(on_json, game_data, world);
-    expect(authored_on.shopsanity(), "A preset set shopSanity on was read as off");
+    expect(authored_on.shopsanity(), "A preset set shopsanity on was read as off");
 
     Json permalink_on = { { "permalink", authored_on.permalink() } };
     RandomizerOptions from_on = options_from(permalink_on, game_data, world);
-    expect(from_on.shopsanity(), "Unpacking a permalink did not restore shopSanity on");
+    expect(from_on.shopsanity(), "Unpacking a permalink did not restore shopsanity on");
 
     Json off_json = {
-        { "gameSettings", { { "shopSanity", false } } },
+        { "gameSettings", { { "shopsanity", false } } },
         { "randomizerSettings", {
             { "startingInventory", { "Dagger", "Cloth Armor", "Short Boots" } }
         }}
     };
     RandomizerOptions authored_off = options_from(off_json, game_data, world);
-    expect(!authored_off.shopsanity(), "A preset set shopSanity off was read as on");
+    expect(!authored_off.shopsanity(), "A preset set shopsanity off was read as on");
 
     Json permalink_off = { { "permalink", authored_off.permalink() } };
     RandomizerOptions from_off = options_from(permalink_off, game_data, world);
-    expect(!from_off.shopsanity(), "Unpacking a permalink did not restore shopSanity off");
+    expect(!from_off.shopsanity(), "Unpacking a permalink did not restore shopsanity off");
 }
 
 void test_bad_flag_is_rejected(const GameData& game_data, const RandomizerWorld& world)

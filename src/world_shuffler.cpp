@@ -471,7 +471,7 @@ void WorldShuffler::init_hint_collections()
     {
         if(!region->can_be_hinted_as_required())
             continue;
-        // Dream regions hold no item sources while Dream Sanity is off, so they stay out.
+        // Dream regions hold no item sources while Dreamsanity is off, so they stay out.
         if(region->item_sources().empty())
             continue;
         _hintable_region_requirements.emplace_back(region);

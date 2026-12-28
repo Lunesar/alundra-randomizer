@@ -1002,7 +1002,7 @@ namespace
         }
     }
 
-    // The multiworld fixture leaves shopSanity off, so its placements cover the
+    // The multiworld fixture leaves shopsanity off, so its placements cover the
     // sources that remain after apply_options drops the unique shop shelves.
     RandomizerOptions apply_fixture_options(RandomizerWorld& world, const GameData& game_data,
                                             const placement_seed_map::Contents& placement)

@@ -4,8 +4,8 @@
 
 constexpr Flag FLAG_HUD_ALLOWED = Flag(0xD403, 6);
 
-// Shop Sanity unique purchases. Spare codes next to Naomi's Item #4 (0x02C4)
-// and in the 0x0448 block. New game leaves them clear. PatchShopSanity
+// Shopsanity unique purchases. Spare codes next to Naomi's Item #4 (0x02C4)
+// and in the 0x0448 block. New game leaves them clear. PatchShopsanity
 // writes FlagOn after the unique sale.
 constexpr Flag FLAG_NAOMI_SHOP_1_UNIQUE = Flag(0xD38C, 1); // 0x02C1
 constexpr Flag FLAG_NAOMI_SHOP_2_UNIQUE = Flag(0xD38C, 2); // 0x02C2

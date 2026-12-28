@@ -64,7 +64,7 @@ void apply_randomizer_patches(BinaryFile& data, PsxExeFile& exe,
     patches.emplace_back(std::make_unique<PatchTarnManor>());
     patches.emplace_back(std::make_unique<PatchApplyItemSources>());
     if(options.shopsanity())
-        patches.emplace_back(std::make_unique<PatchShopSanity>(true));
+        patches.emplace_back(std::make_unique<PatchShopsanity>(true));
     patches.emplace_back(std::make_unique<PatchNeutralizeMapVariantChanges>());
     patches.emplace_back(std::make_unique<PatchNeutralizeFlags>());
     patches.emplace_back(std::make_unique<PatchChangeFlagChecks>());

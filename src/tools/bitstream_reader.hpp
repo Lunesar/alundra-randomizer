@@ -27,7 +27,7 @@ public:
     /// True when another packed field can be read without walking off the buffer.
     /// Unused bits in the last byte count, so a 1.4.0 permalink that ended
     /// mid-byte still reports leftover bits (those padding bits are zero).
-    /// FIXME(1.5.0): remove if the trailing shopSanity permalink bit is gone.
+    /// FIXME(1.5.0): remove if the trailing shopsanity permalink bit is gone.
     [[nodiscard]] bool has_remaining_bits() const
     {
         if(_end == nullptr)

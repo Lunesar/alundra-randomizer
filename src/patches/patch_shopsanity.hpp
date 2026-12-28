@@ -9,7 +9,7 @@
 #include "../tools/mips_tools.hpp"
 
 /**
- * Shop Sanity: a one-time unique purchase in front of each restocking shelf
+ * Shopsanity: a one-time unique purchase in front of each restocking shelf
  * at Naomi's (Items #1-#3) and Lurvy's (Items #1-#4). After that sale the
  * existing restocking item takes the shelf.
  *
@@ -19,10 +19,10 @@
  * after a successful unique give. Sprite, gold, and clerk text follow the
  * same flag: unique until that bit is set, restock after.
  */
-class PatchShopSanity : public GamePatch
+class PatchShopsanity : public GamePatch
 {
 public:
-    explicit PatchShopSanity(bool enabled);
+    explicit PatchShopsanity(bool enabled);
 
     void alter_datas_file(BinaryFile& data, const GameData& game_data, const RandomizerWorld& world) override;
     void alter_exe_file(PsxExeFile& exe, const GameData& game_data, const RandomizerWorld& world) override;
