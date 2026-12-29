@@ -143,6 +143,16 @@ constexpr Flag FLAG_OLENS_NIGHTMARE_FALCON = Flag(0xD414, 3);
 // Meia and Elene have no beaten bit: Meia has no boss, and Elene's
 // clear is the talk after the four eyes.
 constexpr Flag FLAG_WENDELLS_DREAM_BOSS = Flag(0xD400, 7);
+
+// Event code 0x0661. Wendell's Dream (map 44) script B[2] sets it at the
+// end of the scene by the first lever, where Wendell calls for help while
+// five slimes surround him. B[2] skips that scene once it is on. The
+// levers (D[8]) do nothing while it is off, and the five slimes
+// (C[18]-C[22]) only reach the spots the boss intro waits on once it is
+// on. With Dreamsanity on, PatchDreams sets it at new game, so the scene
+// never plays and the levers work from the first visit. It shares a byte
+// with FLAG_WENDELLS_DREAM_BOSS (0x0667).
+constexpr Flag FLAG_WENDELLS_DREAM_SLIMES_SCENE_SEEN = Flag(0xD400, 1);
 constexpr Flag FLAG_KLINES_DREAM_BOSS = Flag(0xD401, 2);
 constexpr Flag FLAG_BONAIRES_DREAM_BOSS = Flag(0xD401, 3);
 constexpr Flag FLAG_GILES_DREAM_BOSS = Flag(0xD401, 4);

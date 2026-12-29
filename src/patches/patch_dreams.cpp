@@ -625,8 +625,10 @@ namespace
     // of that wait, placed after the new warp's End. Nothing else branches
     // into those 11 bytes. If 0x0667 is already on, the copy warps out
     // instead of starting the fight. The fight bytes between the two edits
-    // stay as they are, so the first visit still plays the battle. Doors
-    // opened with 0x0661 and 0x0662 stay open on a later visit.
+    // stay as they are, so the first visit still plays the battle. The
+    // levers only work once 0x0661 is on, and B[3] skips the eight-slime
+    // ambush once 0x0662 is on, so both stay in their later-visit state
+    // on a return trip.
     void leave_wendells_dream(BinaryFile& data)
     {
         constexpr uint32_t GATE = 0xB00324;
@@ -740,6 +742,32 @@ namespace
 
         data.set_bytes(GATE, gate, sizeof(gate));
         data.set_bytes(EXIT, leave, sizeof(leave));
+    }
+
+    // Map 44 script C[17] is Wendell. Unlike the five slimes, it has no
+    // early exit: it starts by waiting for 0x80B4, a cue one of the slimes
+    // only sets during the scene that sets 0x0661. Once that scene is
+    // skipped, he would wait there at (168, 216) instead of standing at
+    // (168, 224), where a finished scene leaves him. The boss appears next
+    // to him. The first three bytes become a jump to 0xB007A4, where he
+    // waits for 0x0661 and then takes that spot, so he is there on every
+    // load. A script offset is relative to its own opcode, so the jump is
+    // 0xB007A4 - 0xB0075C = 0x48. The edit keeps its length, so map 44
+    // does not slide.
+    void place_wendell_after_slimes_scene(BinaryFile& data)
+    {
+        constexpr uint32_t WENDELL = 0xB0075C;
+        constexpr uint32_t AFTER_SCENE = 0xB007A4;
+        constexpr uint8_t WAIT[] = { 0x36, 0xB4, 0x80 };
+        constexpr uint8_t POST_SCENE[] = { 0x36, 0x61, 0x06 };
+        static_assert(AFTER_SCENE - WENDELL == 0x48);
+
+        expect_bytes(data, WENDELL, WAIT, sizeof(WAIT), "Wendell's wait at the start of his scene");
+        expect_bytes(data, AFTER_SCENE, POST_SCENE, sizeof(POST_SCENE), "Wendell's spot after his scene");
+
+        uint8_t jump[sizeof(WAIT)] = { 0x02, 0x00, 0x00 };
+        put_rel(jump + 1, static_cast<int32_t>(AFTER_SCENE) - static_cast<int32_t>(WENDELL));
+        data.set_bytes(WENDELL, jump, sizeof(jump));
     }
 
     // Map 47 script B[1] runs on the boss rectangle (0, 0)–(19, 34).
@@ -1153,6 +1181,17 @@ namespace
     }
 }
 
+// With Dreamsanity on, 0x0661 is on from new game. Map 44 script B[2]
+// then ends on its first test, so the scene where Wendell calls for help
+// never plays, and the levers work on the first visit.
+void PatchDreams::alter_game_data(GameData& game_data)
+{
+    if(!_enabled)
+        return;
+
+    game_data.add_starting_flag(FLAG_WENDELLS_DREAM_SLIMES_SCENE_SEEN);
+}
+
 void PatchDreams::alter_datas_file(BinaryFile& data, const GameData&, const RandomizerWorld&)
 {
     if(!_enabled)
@@ -1162,6 +1201,7 @@ void PatchDreams::alter_datas_file(BinaryFile& data, const GameData&, const Rand
     place_olen_script(data);
     leave_olens_nightmare(data);
     leave_wendells_dream(data);
+    place_wendell_after_slimes_scene(data);
     leave_bonaires_dream(data);
     leave_giles_dream(data);
     leave_nestus_dream(data);

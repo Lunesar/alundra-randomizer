@@ -56,6 +56,9 @@ namespace
     constexpr uint32_t WENDELL_EXIT = 0xB003CB;
     constexpr uint32_t WENDELL_EXIT_BYTES = 84;
     constexpr uint32_t WENDELL_END = WENDELL_EXIT + WENDELL_EXIT_BYTES;
+    constexpr uint32_t WENDELL_ACTOR = 0xB0075C;
+    constexpr uint32_t WENDELL_AFTER_SCENE = 0xB007A4;
+    constexpr uint32_t WENDELL_SCENE = 0xB00130;
     constexpr uint32_t BONAIRE_GATE = 0xB91164;
     constexpr uint32_t BONAIRE_GATE_BYTES = 5;
     constexpr uint32_t BONAIRE_EXIT = 0xB911D7;
@@ -140,6 +143,7 @@ namespace
         const EditedSpan edited[] = {
             { WENDELL_GATE, WENDELL_GATE + WENDELL_GATE_BYTES },
             { WENDELL_EXIT, WENDELL_EXIT + WENDELL_EXIT_BYTES },
+            { WENDELL_ACTOR, WENDELL_ACTOR + 3 },
             { BONAIRE_GATE, BONAIRE_GATE + BONAIRE_GATE_BYTES },
             { BONAIRE_EXIT, BONAIRE_EXIT + BONAIRE_EXIT_BYTES },
             { GILES_SPAWN, GILES_SPAWN + GILES_SPAWN_BYTES },
@@ -395,6 +399,51 @@ namespace
     int32_t script_rel(const BinaryFile& data, uint32_t address)
     {
         return static_cast<int16_t>(data.get_word_le(address));
+    }
+
+    // C[17] is Wendell. Its first three bytes, the wait for 0x80B4, become
+    // a jump to his spot after the slimes scene. B[2], the scene itself,
+    // is left alone: it ends on its first test once 0x0661 is on.
+    void check_wendell_actor(const BinaryFile& data)
+    {
+        check(data.get_byte(WENDELL_ACTOR) == 0x02, "Wendell does not jump to his spot after the slimes scene");
+        const int32_t target = static_cast<int32_t>(WENDELL_ACTOR) + script_rel(data, WENDELL_ACTOR + 1);
+        check(target == static_cast<int32_t>(WENDELL_AFTER_SCENE), "Wendell's jump does not land on his spot after the slimes scene");
+        const uint8_t post_scene[] = { 0x36, 0x61, 0x06, 0x64, 0x80, 0xA8, 0x00, 0xE0, 0x00, 0x80, 0x00 };
+        check(std::memcmp(data.buffer_pointer() + WENDELL_AFTER_SCENE, post_scene, sizeof(post_scene)) == 0,
+              "Wendell's spot after the slimes scene changed");
+        const uint8_t scene[] = { 0x30, 0x61, 0x06, 0x50, 0x00 };
+        check(std::memcmp(data.buffer_pointer() + WENDELL_SCENE, scene, sizeof(scene)) == 0,
+              "The Wendell slimes scene script changed");
+    }
+
+    bool has_starting_flag(const GameData& game_data, const Flag& flag)
+    {
+        for(const Flag& starting : game_data.starting_flags())
+            if(starting.offset() == flag.offset() && starting.bit() == flag.bit())
+                return true;
+        return false;
+    }
+
+    // 0x0661 is a starting flag only with Dreamsanity on, and it shares a
+    // byte with the Wendell boss bit, which stays clear.
+    void check_wendell_starting_flag()
+    {
+        const Flag scene = FLAG_WENDELLS_DREAM_SLIMES_SCENE_SEEN;
+        check(scene.event_code() == 0x0661, "The Wendell slimes scene flag is not 0x0661");
+        check(scene.offset() == FLAG_WENDELLS_DREAM_BOSS.offset(), "The Wendell slimes scene flag is not on the boss flag's byte");
+
+        GameData on;
+        check(!has_starting_flag(on, scene), "The Wendell slimes scene flag is a starting flag before the dream patch");
+        PatchDreams(true).alter_game_data(on);
+        check(has_starting_flag(on, scene), "Dreamsanity on did not set the Wendell slimes scene flag at new game");
+        check(!has_starting_flag(on, FLAG_WENDELLS_DREAM_BOSS), "Dreamsanity on marked the Wendell boss as beaten at new game");
+
+        GameData off;
+        const size_t before = off.starting_flags().size();
+        PatchDreams(false).alter_game_data(off);
+        check(!has_starting_flag(off, scene), "Dreamsanity off set the Wendell slimes scene flag at new game");
+        check(off.starting_flags().size() == before, "Dreamsanity off changed the starting flags");
     }
 
     void check_wendell_exit(const BinaryFile& data)
@@ -907,6 +956,7 @@ namespace
         check_signs_and_scripts(data);
         check_olen_exit(data);
         check_wendell_exit(data);
+        check_wendell_actor(data);
         check_bonaire_exit(data);
         check_giles_exit(data);
         check_nestus_exit(data);
@@ -940,6 +990,9 @@ namespace
         PatchDreams(false).alter_datas_file(data, game_data, world);
         check(std::memcmp(data.buffer_pointer(), before.data(), before.size()) == 0,
               "Dreamsanity off changed DATAS.BIN");
+        const uint8_t wait[] = { 0x36, 0xB4, 0x80 };
+        check(std::memcmp(data.buffer_pointer() + WENDELL_ACTOR, wait, sizeof(wait)) == 0,
+              "Dreamsanity off changed Wendell's scene wait");
     }
 
     void check_after_cephas()
@@ -964,12 +1017,36 @@ namespace
               "Olen's sign entity moved after Cephas");
         check_olen_exit(data);
         check_wendell_exit(data);
+        check_wendell_actor(data);
         check_bonaire_exit(data);
         check_giles_exit(data);
         check_nestus_exit(data);
         check_kline_exit(data);
         check_meia_exit(data);
         check_elene_exit(data);
+    }
+
+    // The actor edit refuses a file whose C[17] bytes are not the vanilla
+    // wait, and leaves the rest of the dream patch's checks in place.
+    void check_wendell_actor_guard()
+    {
+        if(!std::filesystem::exists(DATAS_PATH))
+            return;
+
+        const GameData game_data;
+        RandomizerWorld world(game_data);
+        BinaryFile data(DATAS_PATH);
+        data.set_byte(WENDELL_ACTOR, 0x35);
+        bool rejected = false;
+        try
+        {
+            PatchDreams(true).alter_datas_file(data, game_data, world);
+        }
+        catch(const RandomizerException& error)
+        {
+            rejected = std::string(error.what()).find("Wendell's wait at the start of his scene") != std::string::npos;
+        }
+        check(rejected, "A changed Wendell scene wait was not rejected");
     }
 
     void check_resume_hook_still_installs()
@@ -998,7 +1075,9 @@ int main()
 {
     try
     {
+        check_wendell_starting_flag();
         check_dream_entrances();
+        check_wendell_actor_guard();
         check_option_off_changes_nothing();
         check_after_cephas();
         check_resume_hook_still_installs();

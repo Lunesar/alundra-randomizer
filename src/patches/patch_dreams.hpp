@@ -180,6 +180,7 @@ class PatchDreams : public GamePatch
 public:
     explicit PatchDreams(bool enabled) : _enabled(enabled) {}
 
+    void alter_game_data(GameData& game_data) override;
     void alter_datas_file(BinaryFile& data, const GameData& game_data, const RandomizerWorld& world) override;
 
 private:
