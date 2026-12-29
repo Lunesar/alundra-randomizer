@@ -15,11 +15,8 @@
 #include <iostream>
 #include <sstream>
 #include <string>
+#include <vector>
 #include <system_error>
-
-#ifndef WIN32
-#include <sys/wait.h>
-#endif
 
 #include "personal_settings.hpp"
 #include "randomizer_options.hpp"
@@ -37,6 +34,7 @@
 #include "tools/binary_file.hpp"
 #include "tools/psx_exe_file.hpp"
 #include "tools/sha1.hpp"
+#include "tools/process.hpp"
 #include "patches/patches.hpp"
 #include "patches/slot_block.hpp"
 
@@ -292,7 +290,7 @@ namespace
     {
         std::ofstream out(log_path, std::ios::trunc);
         if(!out)
-            throw RandomizerException("Could not open tool log file for writing at path '" + log_path.string() + "'");
+            throw RandomizerException("Could not open tool log file for writing at path '" + process::display_path(log_path) + "'");
     }
 
     void discard_capture_log(const std::filesystem::path& tool_log_path)
@@ -304,44 +302,57 @@ namespace
         std::filesystem::remove(resolve_capture_path({}), ec);
     }
 
-    // Runs the command quietly. stdout/stderr append to one log file (./tool.log, or
-    // --verbose=PATH). That file is kept on --verbose or if dump/rebuild fails.
-    void run_external_command(const std::string& command,
-                              const std::filesystem::path& tool_log_path = {},
-                              const std::string& extra_failure_hint = "")
+    // Describes the tool invocation for the log header and error messages, in the same
+    // form a shell command line would use.
+    std::string describe_tool_command(const std::filesystem::path& program,
+                                      const std::vector<std::filesystem::path>& arguments)
+    {
+        std::string command = process::display_path(program);
+        for(const std::filesystem::path& argument : arguments)
+        {
+            const std::string text = process::display_path(argument);
+            if(text == "-x" || text == "-s" || text == "-o" || text == "-c" || text == "-y")
+                command += " " + text;
+            else
+                command += " \"" + text + "\"";
+        }
+        return command;
+    }
+
+    // Runs a disc tool quietly, without a shell, so paths are passed as plain arguments.
+    // stdout/stderr append to one log file (./tool.log, or --verbose=PATH).
+    // That file is kept on --verbose or if dump/rebuild fails.
+    void run_external_tool(const std::filesystem::path& program,
+                           const std::vector<std::filesystem::path>& arguments,
+                           const std::filesystem::path& tool_log_path = {},
+                           const std::string& extra_failure_hint = "")
     {
         const std::filesystem::path capture_path = resolve_capture_path(tool_log_path);
+        const std::string command = describe_tool_command(program, arguments);
 
         std::ofstream header(capture_path, std::ios::app);
         if(!header)
-            throw RandomizerException("Could not open tool log file for writing at path '" + capture_path.string() + "'");
+            throw RandomizerException("Could not open tool log file for writing at path '" + process::display_path(capture_path) + "'");
         header << ">>> " << command << "\n";
         header.close();
 
-        const std::string redirected = command + " >> \"" + capture_path.string() + "\" 2>&1";
-        const int status = std::system(redirected.c_str());
-        if(status == -1)
+        const process::ToolResult result = process::run_tool(program, arguments, capture_path);
+        if(!result.launched)
         {
             print_captured_output(read_text_file(capture_path));
             throw RandomizerException("Could not launch command: " + command
-                                      + " Tool output written to '" + capture_path.string() + "'.");
+                                      + " Tool output written to '" + process::display_path(capture_path) + "'.");
         }
 
-#ifdef WIN32
-        const bool success = (status == 0);
-        const int code = status;
-#else
-        const bool exited = WIFEXITED(status);
-        const int code = exited ? WEXITSTATUS(status) : status;
-        const bool success = exited && code == 0;
-#endif
+        const bool success = result.exited && result.exit_code == 0;
+        const int code = result.exited ? result.exit_code : result.wait_status;
         if(!success)
         {
             print_captured_output(read_text_file(capture_path));
             std::string message = "Command failed with code " + std::to_string(code) + ": " + command;
             if(!extra_failure_hint.empty())
                 message += " " + extra_failure_hint;
-            throw RandomizerException(message + " Tool output written to '" + capture_path.string() + "'.");
+            throw RandomizerException(message + " Tool output written to '" + process::display_path(capture_path) + "'.");
         }
     }
 
@@ -465,12 +476,15 @@ void dump_iso(const std::filesystem::path& input_file_path, const std::filesyste
     const std::filesystem::path capture_path = resolve_capture_path(tool_log_path);
     reset_tool_log(capture_path);
 
-    std::string command = DUMPSXISO_TOOL;
-    command += " \"" + input_file_path.string() + "\"";
-    command += " -x \"" + output_dir_path.string() + "\"";
-    command += " -s \"" + output_dir_path.string() + "/build.xml\"";
+    const std::vector<std::filesystem::path> arguments = {
+        input_file_path,
+        "-x",
+        output_dir_path,
+        "-s",
+        output_dir_path.string() + "/build.xml",
+    };
 
-    run_external_command(command, tool_log_path);
+    run_external_tool(DUMPSXISO_TOOL, arguments, tool_log_path);
 
     const std::filesystem::path required_files[] = {
         output_dir_path / "DATA" / "DATAS.BIN",
@@ -502,13 +516,16 @@ void rebuild_iso(const std::filesystem::path& input_dir_path, const std::filesys
     std::filesystem::path cue_file_path = output_file_path;
     cue_file_path.replace_extension("cue");
 
-    std::string command = MKPSXISO_TOOL;
-    command += " \"" + input_dir_path.string() + "build.xml\"";
-    command += " -o \"" + output_file_path.string() + "\"";
-    command += " -c \"" + cue_file_path.string() + "\"";
-    command += " -y";
+    const std::vector<std::filesystem::path> arguments = {
+        input_dir_path.string() + "build.xml",
+        "-o",
+        output_file_path,
+        "-c",
+        cue_file_path,
+        "-y",
+    };
 
-    run_external_command(command, tool_log_path, "The output image may currently be in use.");
+    run_external_tool(MKPSXISO_TOOL, arguments, tool_log_path, "The output image may currently be in use.");
 }
 
 namespace

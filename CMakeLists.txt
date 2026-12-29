@@ -166,6 +166,8 @@ set(SOURCES
         "src/tools/vectools.hpp"
         "src/tools/json_tools.hpp"
         "src/tools/psx_exe_file.hpp"
+        "src/tools/process.hpp"
+        "src/tools/process.cpp"
         "src/tools/flag.hpp"
         "src/tools/sha1.hpp"
 
@@ -197,6 +199,7 @@ foreach(test IN ITEMS
         shoulder_equipment_option_test
         shopsanity_option_test
         dreamsanity_option_test
+        process_test
         softlock_entrance_test
         dreams_test
         data_integrity_test)
