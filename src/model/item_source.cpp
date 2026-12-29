@@ -43,6 +43,12 @@ int ItemSource::fill_priority() const
         priority += 2;
     if(_forbid_precious_items)
         priority += 1;
+    // Shelves that charge gilder, including the Shopsanity unique shelves whose
+    // price addresses are filled in later, and Merrick's falcon trades refuse
+    // some items. Fill them before unrestricted chests so a restricted shelf is
+    // not left with only items it cannot hold.
+    if(!_price_addresses.empty() || _shopsanity || _merrick_item_address)
+        priority += 1;
 
     return priority;
 }

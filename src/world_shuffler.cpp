@@ -220,7 +220,7 @@ bool WorldShuffler::test_item_source_compatibility(ItemSource* source, const Ite
         return false;
 
     // Forbid items that have no gold value in shops
-    if(!source->price_addresses().empty() && item->gold_value() == 0)
+    if((!source->price_addresses().empty() || source->shopsanity()) && item->gold_value() == 0)
         return false;
 
     // Forbid falcons in Merrick's shop, since this can cause flag shenanigans

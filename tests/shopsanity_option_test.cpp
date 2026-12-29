@@ -1,4 +1,6 @@
 #include <filesystem>
+#include <fstream>
+#include <sstream>
 #include <iostream>
 #include <stdexcept>
 #include <string>
@@ -12,6 +14,8 @@
 #include "../src/tools/binary_file.hpp"
 #include "../src/tools/json.hpp"
 #include "../src/tools/psx_exe_file.hpp"
+#include "../src/world_shuffler.hpp"
+#include "../src/game/item.hpp"
 
 namespace
 {
@@ -258,6 +262,78 @@ void test_patch_writes_unique_sprite_price_and_flag_on(const GameData& game_data
            "Shop sprite helper does not unsigned-load the sprite id");
 }
 
+Json default_preset()
+{
+    const std::filesystem::path path =
+        std::filesystem::path(__FILE__).parent_path().parent_path() / "release_package" / "presets" / "default.json";
+    std::ifstream input(path);
+    expect(input.good(), "Could not open " + path.string());
+    std::stringstream buffer;
+    buffer << input.rdbuf();
+    return Json::parse(buffer.str(), nullptr, true, true);
+}
+
+// Shopsanity unique shelves charge gilder, but their price addresses are empty
+// until the disc is patched. Like every other shelf that charges gilder, they
+// must not receive an item with no gold value, such as a gilder pickup or Nothing.
+void test_unique_shelves_never_hold_items_without_gold_value(const GameData& game_data)
+{
+    for(const bool dreamsanity : { false, true })
+    for(const bool extra_items : { false, true })
+    {
+        size_t nothing_on_regular_sources = 0;
+        for(uint32_t seed = 1; seed <= 50; ++seed)
+        {
+            Json preset = default_preset();
+            preset["gameSettings"]["shopsanity"] = true;
+            preset["gameSettings"]["dreamsanity"] = dreamsanity;
+            preset["seed"] = seed;
+            if(extra_items)
+                preset["randomizerSettings"]["itemsDistribution"]["Herbs"] =
+                    preset["randomizerSettings"]["itemsDistribution"]["Herbs"].get<int>() + 7;
+
+            RandomizerWorld world(game_data);
+            RandomizerOptions options(preset, game_data, world);
+            world.apply_options(options, game_data);
+            expect(unique_count(world) == UNIQUE_SHELVES.size(), "Shopsanity on did not keep the 7 unique shelves");
+
+            std::ostringstream captured;
+            std::streambuf* previous = std::cout.rdbuf(captured.rdbuf());
+            try
+            {
+                WorldShuffler shuffler(world, game_data, options);
+                shuffler.randomize_items();
+            }
+            catch(...)
+            {
+                std::cout.rdbuf(previous);
+                throw;
+            }
+            std::cout.rdbuf(previous);
+
+            const std::string label = std::string(extra_items ? "default + 7 Herbs" : "default")
+                + (dreamsanity ? ", dreamsanity" : "")
+                + ", seed " + std::to_string(seed);
+            expect(captured.str().find("could not be filled") == std::string::npos,
+                   "A source could not be filled (" + label + "): " + captured.str());
+            expect(captured.str().find("remaining in the item pool") == std::string::npos,
+                   "An item was left in the pool (" + label + "): " + captured.str());
+            for(const std::string& name : UNIQUE_SHELVES)
+            {
+                const ItemSource* shelf = world.item_source(name);
+                expect(shelf->item() != nullptr, name + " was left unfilled (" + label + ")");
+                expect(shelf->item()->gold_value() != 0,
+                       name + " holds " + shelf->item()->name() + ", which has no gold value (" + label + ")");
+            }
+            for(const ItemSource* source : world.item_sources())
+                if(!source->shopsanity() && source->item() != nullptr && source->item()->name() == "Nothing")
+                    nothing_on_regular_sources += 1;
+        }
+        if(!extra_items)
+            expect(nothing_on_regular_sources > 0,
+                   "default.json with shopsanity left no Nothing on regular sources, so the shortfall was not exercised");
+    }
+}
 }
 
 int main()
@@ -271,6 +347,7 @@ int main()
         test_world_keeps_unique_shelves_when_on(game_data);
         test_world_drops_unique_shelves_when_off(game_data);
         test_patch_writes_unique_sprite_price_and_flag_on(game_data);
+        test_unique_shelves_never_hold_items_without_gold_value(game_data);
     }
     catch(const std::exception& error)
     {
