@@ -830,10 +830,25 @@ namespace
     // covers the whole room. It waits for 0x800B, which the talk sets,
     // then fights. The death tail used to ChangeMap to map 240 at (5, 44).
     // It now records 0x066C and warps to Inoa. The opening wait becomes a
-    // jump to a copy parked after that warp's End, so a later visit leaves
+    // call to a copy parked after that warp's End, so a later visit leaves
     // before the fight. LoadBgm at 0x61B2547 and B[2] at 0x61B25AC stay.
     // The instruction before the death loop already returned control, and
     // this tail leaves that as it is.
+    //
+    // A Break sits between FlagOn and ChangeMap. The map loader runs every
+    // map script once while it sets the map up, then clears any ChangeMap
+    // request made during that pass. B[1] covers the whole room, so a
+    // later visit reaches this tail in that pass. Without the Break the
+    // warp is dropped and B[1] ends. Talking to Giles then takes control
+    // away, and nothing is left to give it back. The Break moves the warp
+    // to the next frame, where the game acts on it.
+    //
+    // The 23 bytes had no room for that Break. Opcode 0x78 is a call: it
+    // remembers the address after itself and jumps. Opcode 0x7D returns
+    // there in one byte instead of a three-byte Goto. The call sits right
+    // before LoadBgm, so the return lands on it. The remembered address
+    // belongs to B[1] and lasts across the talk wait. Vanilla B[1] used
+    // the same pair to call B[3], which waits for hundreds of frames.
     void leave_giles_dream(BinaryFile& data)
     {
         constexpr uint32_t SPAWN = 0x1994630;
@@ -897,7 +912,7 @@ namespace
         constexpr uint32_t BOSS_LOAD = 0x61B2547;
         constexpr uint32_t BOSS_EXIT = 0x61B2595;
         constexpr uint32_t BOSS_EXIT_BYTES = 23;
-        constexpr uint32_t BOSS_CAVE = 12;
+        constexpr uint32_t BOSS_CAVE = 13;
         constexpr uint8_t BOSS_WAIT[] = { 0x36, 0x0B, 0x80 };
         constexpr uint8_t BOSS_ENDING[] = {
             0x00,
@@ -913,27 +928,28 @@ namespace
         static_assert(sizeof(BOSS_WAIT) == 3);
         static_assert(sizeof(BOSS_ENDING) == BOSS_EXIT_BYTES);
         static_assert(BOSS_LOAD == BOSS_GATE + sizeof(BOSS_WAIT));
-        static_assert(BOSS_CAVE + 5 + 3 + 3 == BOSS_EXIT_BYTES);
+        static_assert(BOSS_CAVE + 5 + 3 + 1 + 1 == BOSS_EXIT_BYTES);
         constexpr uint8_t BOSS_NEXT[] = { 0x00, 0x2C, 0x00 };
         expect_bytes(data, BOSS_GATE, BOSS_WAIT, sizeof(BOSS_WAIT), "the Soul Leech's talk wait");
         expect_bytes(data, BOSS_EXIT, BOSS_ENDING, sizeof(BOSS_ENDING), "the vanilla Giles house warp");
         expect_bytes(data, BOSS_EXIT + BOSS_EXIT_BYTES, BOSS_NEXT, sizeof(BOSS_NEXT), "the script after the Soul Leech");
 
         uint8_t boss_gate[sizeof(BOSS_WAIT)];
-        boss_gate[0] = 0x02;
+        boss_gate[0] = 0x78;
         put_rel(boss_gate + 1, static_cast<int32_t>(BOSS_EXIT + BOSS_CAVE) - static_cast<int32_t>(BOSS_GATE));
 
         uint8_t boss[BOSS_EXIT_BYTES] = {};
         write_flag(boss, 0x05, BEATEN);
-        write_inoa_warp(boss + 3);
-        boss[11] = 0xFF;
+        boss[3] = 0x00;
+        write_inoa_warp(boss + 4);
+        boss[12] = 0xFF;
         write_flag(boss + BOSS_CAVE, 0x30, BEATEN);
         put_rel(boss + BOSS_CAVE + 3, -static_cast<int32_t>(BOSS_CAVE));
-        boss[17] = 0x36;
-        boss[18] = 0x0B;
-        boss[19] = 0x80;
-        boss[20] = 0x02;
-        put_rel(boss + 21, static_cast<int32_t>(BOSS_LOAD) - static_cast<int32_t>(BOSS_EXIT + 20));
+        boss[BOSS_CAVE + 5] = 0x36;
+        boss[BOSS_CAVE + 6] = 0x0B;
+        boss[BOSS_CAVE + 7] = 0x80;
+        boss[BOSS_CAVE + 8] = 0x7D;
+        boss[BOSS_CAVE + 9] = 0xFF;
 
         data.set_bytes(BOSS_GATE, boss_gate, sizeof(boss_gate));
         data.set_bytes(BOSS_EXIT, boss, sizeof(boss));
@@ -1020,11 +1036,25 @@ namespace
     // The ending cannot also hold a copy of the area check. The flag
     // test replaces the opening turn and the 130-frame pause, the bytes
     // between LoseControl and PlayMusic. The first visit still loses
-    // control, loads the boss track from the spare after the warp's End,
-    // and plays it. The spawn and the fight after PlayMusic stay as they
-    // are. A later visit that reaches the same tile warps out. Map 123
-    // does not slide, and B[2] on the far side of the old End is left
-    // alone.
+    // control, stops Alundra and loads the boss track from the spare
+    // after the warp's End, and plays it. The spawn and the fight after
+    // PlayMusic stay as they are. A later visit that reaches the same
+    // tile warps out. Map 123 does not slide, and B[2] on the far side
+    // of the old End is left alone.
+    //
+    // LoseControl only takes the pad away. Alundra keeps the animation
+    // he had, so without a stop he walks on into Kline. Kline's Walk of
+    // 48 pixels at 0x1CA9839 waits until he has covered that distance,
+    // and a blocked Kline hangs the scene. The spare therefore starts
+    // with SetAnim 0, the stop half of the vanilla turn. B[1] still acts
+    // on Alundra here, as the vanilla ending's own SetAnim 0 did. The
+    // turn north is dropped for space.
+    //
+    // The spare has five bytes. Opcode 0x78 is a call: it remembers the
+    // address after itself and jumps. Opcode 0x7D returns there in one
+    // byte instead of a three-byte Goto, which leaves room for the stop.
+    // The call sits right before PlayMusic, so the return lands on it.
+    // Nothing between the call and the return waits or calls again.
     void leave_klines_nightmare(BinaryFile& data)
     {
         constexpr uint32_t LOSE = 0x1CA9803;
@@ -1055,6 +1085,7 @@ namespace
         static_assert(sizeof(ENDING) == EXIT_BYTES);
         static_assert(MUSIC == GATE + GATE_BYTES);
         static_assert(LEAVE_BYTES + 5 == EXIT_BYTES);
+        static_assert(GATE + 8 == MUSIC);
         constexpr uint8_t SCRIPT_END[] = { 0xFF };
         expect_bytes(data, LOSE, LOSE_BYTE, sizeof(LOSE_BYTE), "Kline's boss control lock");
         expect_bytes(data, GATE, INTRO, sizeof(INTRO), "Kline's boss intro");
@@ -1065,7 +1096,7 @@ namespace
         uint8_t gate[GATE_BYTES];
         write_flag(gate, 0x30, BEATEN);
         put_rel(gate + 3, static_cast<int32_t>(EXIT) - static_cast<int32_t>(GATE));
-        gate[5] = 0x02;
+        gate[5] = 0x78;
         put_rel(gate + 6, static_cast<int32_t>(EXIT + LEAVE_BYTES) - static_cast<int32_t>(GATE + 5));
 
         uint8_t leave[EXIT_BYTES];
@@ -1073,10 +1104,11 @@ namespace
         leave[3] = 0x11;
         write_inoa_warp(leave + 4);
         leave[12] = 0xFF;
-        leave[13] = 0xA6;
-        leave[14] = 0x01;
-        leave[15] = 0x02;
-        put_rel(leave + 16, static_cast<int32_t>(MUSIC) - static_cast<int32_t>(EXIT + 15));
+        leave[13] = 0x1A;
+        leave[14] = 0x00;
+        leave[15] = 0xA6;
+        leave[16] = 0x01;
+        leave[17] = 0x7D;
 
         data.set_bytes(GATE, gate, sizeof(gate));
         data.set_bytes(EXIT, leave, sizeof(leave));

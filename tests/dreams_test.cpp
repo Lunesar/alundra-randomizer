@@ -71,7 +71,7 @@ namespace
     constexpr uint32_t GILES_BOSS_LOAD = 0x61B2547;
     constexpr uint32_t GILES_BOSS_EXIT = 0x61B2595;
     constexpr uint32_t GILES_BOSS_EXIT_BYTES = 23;
-    constexpr uint32_t GILES_BOSS_CAVE = 12;
+    constexpr uint32_t GILES_BOSS_CAVE = 13;
     constexpr uint32_t NESTUS_GATE = 0x1A0014C;
     constexpr uint32_t NESTUS_GATE_BYTES = 3;
     constexpr uint32_t NESTUS_MUSIC = 0x1A0014F;
@@ -601,14 +601,18 @@ namespace
         check_no_story(data, GILES_EXIT, GILES_EXIT + GILES_EXIT_BYTES, flags, 1, maps, 1, "Giles's exit");
 
         check(data.get_byte(GILES_BOSS_LOAD) == 0xA6, "The Soul Leech music load was overwritten");
-        check(data.get_byte(GILES_BOSS_GATE) == 0x02, "The Soul Leech entry is not a jump to the flag test");
+        check(data.get_byte(GILES_BOSS_GATE) == 0x78, "The Soul Leech entry is not a call to the flag test");
+        check(GILES_BOSS_GATE + 3 == GILES_BOSS_LOAD, "The Soul Leech fight does not resume at its music");
         check(static_cast<uint32_t>(static_cast<int32_t>(GILES_BOSS_GATE) + script_rel(data, GILES_BOSS_GATE + 1))
               == GILES_BOSS_EXIT + GILES_BOSS_CAVE,
               "The Soul Leech entry does not reach the flag test");
         check(data.get_byte(GILES_BOSS_EXIT) == 0x05, "The Soul Leech clear does not record the beaten boss");
         check(data.get_word_le(GILES_BOSS_EXIT + 1) == beaten, "The Soul Leech clear writes the wrong flag");
-        check_inoa_warp(data, GILES_BOSS_EXIT + 3, "The Soul Leech clear");
-        check(data.get_byte(GILES_BOSS_EXIT + 11) == 0xFF, "The Soul Leech clear does not end the script");
+        // The map loader drops a ChangeMap made in its setup pass, so a
+        // later visit must yield a frame before it warps.
+        check(data.get_byte(GILES_BOSS_EXIT + 3) == 0x00, "The Soul Leech clear does not wait a frame before warping");
+        check_inoa_warp(data, GILES_BOSS_EXIT + 4, "The Soul Leech clear");
+        check(data.get_byte(GILES_BOSS_EXIT + 12) == 0xFF, "The Soul Leech clear does not end the script");
         const uint32_t cave = GILES_BOSS_EXIT + GILES_BOSS_CAVE;
         check(data.get_byte(cave) == 0x30, "A beaten Soul Leech does not test the boss flag");
         check(data.get_word_le(cave + 1) == beaten, "A beaten Soul Leech tests the wrong flag");
@@ -616,9 +620,9 @@ namespace
               "A beaten Soul Leech does not leave");
         check(data.get_byte(cave + 5) == 0x36 && data.get_word_le(cave + 6) == 0x800B,
               "The Soul Leech talk wait was not kept");
-        check(data.get_byte(cave + 8) == 0x02, "The Soul Leech fight does not resume");
-        check(static_cast<uint32_t>(static_cast<int32_t>(cave + 8) + script_rel(data, cave + 9)) == GILES_BOSS_LOAD,
-              "The Soul Leech fight does not resume at its music");
+        check(data.get_byte(cave + 8) == 0x7D, "The Soul Leech fight does not resume");
+        check(cave + 10 == GILES_BOSS_EXIT + GILES_BOSS_EXIT_BYTES
+              && data.get_byte(cave + 9) == 0xFF, "The Soul Leech flag test did not keep its size");
         check(data.get_byte(GILES_BOSS_EXIT + GILES_BOSS_EXIT_BYTES) == 0x00
               && data.get_byte(GILES_BOSS_EXIT + GILES_BOSS_EXIT_BYTES + 1) == 0x2C,
               "The script after the Soul Leech was overwritten");
@@ -674,14 +678,15 @@ namespace
         check(static_cast<uint32_t>(static_cast<int32_t>(KLINE_GATE) + script_rel(data, KLINE_GATE + 3)) == KLINE_EXIT,
               "A beaten Kline boss does not leave");
         const uint32_t replay = KLINE_GATE + 5;
-        check(data.get_byte(replay) == 0x02, "Kline's first visit does not reach the boss track");
+        check(data.get_byte(replay) == 0x78, "Kline's first visit does not call the boss track");
+        check(replay + 3 == KLINE_MUSIC, "Kline's first visit does not resume at PlayMusic");
         const uint32_t spare = static_cast<uint32_t>(static_cast<int32_t>(replay) + script_rel(data, replay + 1));
         check(spare == KLINE_EXIT + 13, "Kline's boss track is not parked after the warp");
-        check(data.get_byte(spare) == 0xA6 && data.get_byte(spare + 1) == 0x01,
+        check(data.get_byte(spare) == 0x1A && data.get_byte(spare + 1) == 0x00,
+              "Kline's intro does not stop Alundra");
+        check(data.get_byte(spare + 2) == 0xA6 && data.get_byte(spare + 3) == 0x01,
               "Kline's first visit does not load the boss track");
-        check(data.get_byte(spare + 2) == 0x02, "Kline's first visit does not return to the music");
-        check(static_cast<uint32_t>(static_cast<int32_t>(spare + 2) + script_rel(data, spare + 3)) == KLINE_MUSIC,
-              "Kline's first visit does not resume at PlayMusic");
+        check(data.get_byte(spare + 4) == 0x7D, "Kline's first visit does not return to the music");
 
         check(data.get_byte(KLINE_EXIT) == 0x05, "Kline's exit does not record the beaten boss");
         check(data.get_word_le(KLINE_EXIT + 1) == beaten, "Kline's exit writes the wrong flag");
