@@ -404,8 +404,8 @@ void WorldShuffler::perform_specific_tweaks()
     // unique items unreachable. For that reason, we "push" the "Nothing" items towards the end of the unique items
     // list to avoid any uncompletable seed.
     ItemSource* lurvy_unique_1 = _world.item_source("Lurvy's Shop: Item #5 (Leather Armor)");
-    ItemSource* lurvy_unique_2 = _world.item_source("Lurvy's Shop: Item #5 replacement when bought once (Life Vessel)");
-    ItemSource* lurvy_unique_3 = _world.item_source("Lurvy's Shop: Item #5 replacement when bought twice (Wonder Essence)");
+    ItemSource* lurvy_unique_2 = _world.item_source("Lurvy's Shop: Item #5, 2nd stock (Life Vessel)");
+    ItemSource* lurvy_unique_3 = _world.item_source("Lurvy's Shop: Item #5, 3rd stock (Wonder Essence)");
 
     if(lurvy_unique_2->item()->id() == ITEM_NONE)
     {

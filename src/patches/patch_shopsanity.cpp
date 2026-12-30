@@ -155,19 +155,19 @@ void PatchShopsanity::alter_exe_file(PsxExeFile& exe, const GameData&, const Ran
 std::vector<PatchShopsanity::Shelf> PatchShopsanity::all_shelves()
 {
     return {
-        { "Naomi's Shop: Item #1 unique", "Naomi's Shop: Item #1 (Herbs)",
+        { "Naomi's Shop: Item #1 One-time", "Naomi's Shop: Item #1 (Herbs)",
           FLAG_NAOMI_SHOP_1_UNIQUE.event_code(), MAP_258, 3, 0x81, Offer::Naomi1 },
-        { "Naomi's Shop: Item #2 unique", "Naomi's Shop: Item #2 (Strength Tonic)",
+        { "Naomi's Shop: Item #2 One-time", "Naomi's Shop: Item #2 (Strength Tonic)",
           FLAG_NAOMI_SHOP_2_UNIQUE.event_code(), MAP_258, 4, 0x82, Offer::Naomi2 },
-        { "Naomi's Shop: Item #3 unique", "Naomi's Shop: Item #3 (Magic Elixyr)",
+        { "Naomi's Shop: Item #3 One-time", "Naomi's Shop: Item #3 (Magic Elixyr)",
           FLAG_NAOMI_SHOP_3_UNIQUE.event_code(), MAP_258, 5, 0x83, Offer::Naomi3 },
-        { "Lurvy's Shop: Item #1 unique", "Lurvy's Shop: Item #1 (Herbs)",
+        { "Lurvy's Shop: Item #1 One-time", "Lurvy's Shop: Item #1 (Herbs)",
           FLAG_LURVY_SHOP_1_UNIQUE.event_code(), MAP_398, 1, 0x87, Offer::Lurvy1 },
-        { "Lurvy's Shop: Item #2 unique", "Lurvy's Shop: Item #2 (Strength Tonic)",
+        { "Lurvy's Shop: Item #2 One-time", "Lurvy's Shop: Item #2 (Strength Tonic)",
           FLAG_LURVY_SHOP_2_UNIQUE.event_code(), MAP_398, 2, 0x88, Offer::Lurvy2 },
-        { "Lurvy's Shop: Item #3 unique", "Lurvy's Shop: Item #3 (Strength Elixyr)",
+        { "Lurvy's Shop: Item #3 One-time", "Lurvy's Shop: Item #3 (Strength Elixyr)",
           FLAG_LURVY_SHOP_3_UNIQUE.event_code(), MAP_398, 3, 0xA2, Offer::Lurvy3 },
-        { "Lurvy's Shop: Item #4 unique", "Lurvy's Shop: Item #4 (Magic Elixyr)",
+        { "Lurvy's Shop: Item #4 One-time", "Lurvy's Shop: Item #4 (Magic Elixyr)",
           FLAG_LURVY_SHOP_4_UNIQUE.event_code(), MAP_398, 4, 0x89, Offer::Lurvy4 },
     };
 }

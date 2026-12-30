@@ -182,7 +182,7 @@ constexpr Flag FLAG_BONAIRES_DREAM_BRIDGE_SCENE_SEEN = Flag(0xD389, 2);
 // plays. No script edit is needed.
 constexpr Flag FLAG_OLENS_NIGHTMARE_ENGINE_STARTED = Flag(0xD353, 0);
 
-// Meia's Dream progress. With dreamsanity and meiaPuzzlesPresolved both
+// Meia's Dream progress. With dreamsanity and skipMeiaPuzzles both
 // on, PatchDreams sets all twelve at new game. The Spy the Guy game is
 // then waiting on the hub. Its win flag, 0x020A, stays clear.
 //

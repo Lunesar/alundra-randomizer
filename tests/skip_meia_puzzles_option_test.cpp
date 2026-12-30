@@ -41,7 +41,7 @@ Json options_json(bool dreamsanity, bool presolved)
         { "seed", 123456 },
         { "gameSettings", {
             { "dreamsanity", dreamsanity },
-            { "meiaPuzzlesPresolved", presolved }
+            { "skipMeiaPuzzles", presolved }
         }},
         { "randomizerSettings", {
             { "startingInventory", { "Dagger", "Cloth Armor", "Short Boots" } }
@@ -84,30 +84,30 @@ RandomizerOptions parse(const std::vector<uint8_t>& bytes, const GameData& game_
 void test_option_defaults_off_and_roundtrips(const GameData& game_data, const RandomizerWorld& world)
 {
     Json omitted = options_json(true, false);
-    omitted["gameSettings"].erase("meiaPuzzlesPresolved");
-    expect(!RandomizerOptions(omitted, game_data, world).meia_puzzles_presolved(),
-           "Omitting meiaPuzzlesPresolved did not stay off");
+    omitted["gameSettings"].erase("skipMeiaPuzzles");
+    expect(!RandomizerOptions(omitted, game_data, world).skip_meia_puzzles(),
+           "Omitting skipMeiaPuzzles did not stay off");
 
     const Json preset = default_preset();
-    expect(preset["gameSettings"].at("meiaPuzzlesPresolved") == false, "The default preset does not list the option as off");
-    expect(!RandomizerOptions(preset, game_data, world).meia_puzzles_presolved(), "The default preset turned the option on");
+    expect(preset["gameSettings"].at("skipMeiaPuzzles") == false, "The default preset does not list the option as off");
+    expect(!RandomizerOptions(preset, game_data, world).skip_meia_puzzles(), "The default preset turned the option on");
 
     for(const bool dreamsanity : { false, true })
     {
         for(const bool presolved : { false, true })
         {
             const std::string label = std::string(" (dreamsanity ") + (dreamsanity ? "on" : "off")
-                + ", meiaPuzzlesPresolved " + (presolved ? "on)" : "off)");
+                + ", skipMeiaPuzzles " + (presolved ? "on)" : "off)");
             const RandomizerOptions options(options_json(dreamsanity, presolved), game_data, world);
-            expect(options.meia_puzzles_presolved() == presolved, "meiaPuzzlesPresolved was read wrong" + label);
+            expect(options.skip_meia_puzzles() == presolved, "skipMeiaPuzzles was read wrong" + label);
 
             const Json serialized = options.to_json(game_data, world);
-            expect(serialized["gameSettings"].at("meiaPuzzlesPresolved") == presolved,
-                   "to_json lost meiaPuzzlesPresolved" + label);
+            expect(serialized["gameSettings"].at("skipMeiaPuzzles") == presolved,
+                   "to_json lost skipMeiaPuzzles" + label);
 
             const Json link = { { "permalink", options.permalink() } };
             const RandomizerOptions parsed(link, game_data, world);
-            expect(parsed.meia_puzzles_presolved() == presolved, "Permalink lost meiaPuzzlesPresolved" + label);
+            expect(parsed.skip_meia_puzzles() == presolved, "Permalink lost skipMeiaPuzzles" + label);
             expect(parsed.dreamsanity() == dreamsanity, "Permalink changed dreamsanity" + label);
             expect(!parsed.shopsanity(), "Permalink turned shopsanity on" + label);
             expect(parsed.permalink() == options.permalink(), "Permalink did not round-trip" + label);
@@ -129,18 +129,18 @@ void test_trailing_permalink_bit(const GameData& game_data, const RandomizerWorl
         off_json["gameSettings"]["startingGold"] = gold;
         const std::vector<uint8_t> on = decode(RandomizerOptions(on_json, game_data, world).permalink());
         const std::vector<uint8_t> off = decode(RandomizerOptions(off_json, game_data, world).permalink());
-        expect(on.size() == off.size(), "meiaPuzzlesPresolved changed the permalink length");
+        expect(on.size() == off.size(), "skipMeiaPuzzles changed the permalink length");
 
         size_t at = on.size() * 8;
         for(size_t index = 0; index < on.size() * 8; ++index)
         {
             if(bit_at(on, index) == bit_at(off, index))
                 continue;
-            expect(at == on.size() * 8 && bit_at(on, index), "meiaPuzzlesPresolved is not a single bit");
+            expect(at == on.size() * 8 && bit_at(on, index), "skipMeiaPuzzles is not a single bit");
             at = index;
         }
-        expect(at < on.size() * 8 && at + 8 >= on.size() * 8, "meiaPuzzlesPresolved is not a trailing bit");
-        expect(bit_at(on, at - 1), "meiaPuzzlesPresolved does not follow dreamsanity");
+        expect(at < on.size() * 8 && at + 8 >= on.size() * 8, "skipMeiaPuzzles is not a trailing bit");
+        expect(bit_at(on, at - 1), "skipMeiaPuzzles does not follow dreamsanity");
         positions.insert(at % 8);
 
         std::vector<uint8_t> older = on;
@@ -149,7 +149,7 @@ void test_trailing_permalink_bit(const GameData& game_data, const RandomizerWorl
             older.pop_back();
         const RandomizerOptions parsed = parse(older, game_data, world);
         expect(parsed.dreamsanity(), "An older permalink lost dreamsanity");
-        expect(!parsed.meia_puzzles_presolved(), "An older permalink turned meiaPuzzlesPresolved on");
+        expect(!parsed.skip_meia_puzzles(), "An older permalink turned skipMeiaPuzzles on");
         expect(parsed.starting_gold() == gold, "An older permalink changed the starting gold");
     }
     expect(positions.contains(0) && positions.size() > 1, "The byte-boundary case was not covered");
@@ -199,10 +199,10 @@ void test_starting_flags()
     std::set<uint16_t> expected = plain;
     expected.insert(PRESOLVED.begin(), PRESOLVED.end());
     const std::set<uint16_t> presolved = codes_after(true, true);
-    expect(!presolved.contains(SPY_THE_GUY_WON), "meiaPuzzlesPresolved skipped Spy the Guy");
-    expect(presolved == expected, "meiaPuzzlesPresolved did not add exactly the twelve Meia flags");
+    expect(!presolved.contains(SPY_THE_GUY_WON), "skipMeiaPuzzles skipped Spy the Guy");
+    expect(presolved == expected, "skipMeiaPuzzles did not add exactly the twelve Meia flags");
 
-    expect(codes_after(false, true) == untouched, "meiaPuzzlesPresolved had an effect with dreamsanity off");
+    expect(codes_after(false, true) == untouched, "skipMeiaPuzzles had an effect with dreamsanity off");
 }
 
 std::vector<std::string> placement(bool presolved, const GameData& game_data)
@@ -210,7 +210,7 @@ std::vector<std::string> placement(bool presolved, const GameData& game_data)
     Json preset = default_preset();
     preset["seed"] = 7;
     preset["gameSettings"]["dreamsanity"] = true;
-    preset["gameSettings"]["meiaPuzzlesPresolved"] = presolved;
+    preset["gameSettings"]["skipMeiaPuzzles"] = presolved;
     RandomizerWorld world(game_data);
     const RandomizerOptions options(preset, game_data, world);
     world.apply_options(options, game_data);
@@ -236,7 +236,7 @@ std::vector<std::string> placement(bool presolved, const GameData& game_data)
 
 void test_placement_is_unchanged(const GameData& game_data)
 {
-    expect(placement(false, game_data) == placement(true, game_data), "meiaPuzzlesPresolved changed the item placement");
+    expect(placement(false, game_data) == placement(true, game_data), "skipMeiaPuzzles changed the item placement");
 }
 
 }
@@ -258,6 +258,6 @@ int main()
         return 1;
     }
 
-    std::cout << "meiaPuzzlesPresolved option tests passed" << std::endl;
+    std::cout << "skipMeiaPuzzles option tests passed" << std::endl;
     return 0;
 }

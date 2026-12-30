@@ -30,7 +30,7 @@ private:
     {
         RoomStrings strings(MAP_OVERWORLD_B3, data);
 
-        ItemSource* king_snow_source = world.item_source("Overworld B3: King Snow reward for dying a specified amount of times (Legend Sword)");
+        ItemSource* king_snow_source = world.item_source("Overworld B3: King Snow reward (Legend Sword)");
         stringtools::replace(strings.string(0), "Legendary\\NSword", king_snow_source->contents_name());
         stringtools::replace(strings.string(3), "the Legendary Sword!", king_snow_source->contents_name());
 
@@ -40,7 +40,7 @@ private:
     static void fix_post_nirude_items(BinaryFile& data, const RandomizerWorld& world)
     {
         ItemSource* topaz_crest_source = world.item_source("Nirude's Lair: Boss reward chest (Topaz Crest)");
-        ItemSource* aqua_cape_source = world.item_source("Nirude's Lair: Boss reward item given by Miming (Aqua Cape)");
+        ItemSource* aqua_cape_source = world.item_source("Nirude's Lair: Boss reward from Miming (Aqua Cape)");
 
         // Fix Nirude exterior rewards after Nirude's Lair
         RoomStrings strings(MAP_OVERWORLD_E1, data);
@@ -57,12 +57,12 @@ private:
 
     static void fix_casino_items(BinaryFile& data, const RandomizerWorld& world)
     {
-        ItemSource* roulette_1_source = world.item_source("Riverside Casino: 'Wheel of Fortune' chest (Life Vessel)");
-        ItemSource* roulette_2_source = world.item_source("Riverside Casino: 'Wheel of Fortune' second reward (Gilded Falcon)");
-        ItemSource* shooting_1_source = world.item_source("Riverside Casino: 'Hit Your Mark' chest (Life Vessel)");
-        ItemSource* shooting_2_source = world.item_source("Riverside Casino: 'Hit Your Mark' second reward (Gilded Falcon)");
-        ItemSource* arena_1_source = world.item_source("Riverside Casino: 'Slime Smash' chest (Life Vessel)");
-        ItemSource* arena_2_source = world.item_source("Riverside Casino: 'Slime Smash' second reward (Gilded Falcon)");
+        ItemSource* roulette_1_source = world.item_source("Riverside Casino: Wheel of Fortune chest (Life Vessel)");
+        ItemSource* roulette_2_source = world.item_source("Riverside Casino: Wheel of Fortune 2nd prize (Gilded Falcon)");
+        ItemSource* shooting_1_source = world.item_source("Riverside Casino: Hit Your Mark chest (Life Vessel)");
+        ItemSource* shooting_2_source = world.item_source("Riverside Casino: Hit Your Mark 2nd prize (Gilded Falcon)");
+        ItemSource* arena_1_source = world.item_source("Riverside Casino: Slime Smash chest (Life Vessel)");
+        ItemSource* arena_2_source = world.item_source("Riverside Casino: Slime Smash 2nd prize (Gilded Falcon)");
 
         RoomStrings roulette_strings(MAP_CASINO_ROULETTE, data);
         stringtools::replace(roulette_strings.string(44), "Life Vessel", roulette_1_source->contents_name());
@@ -89,7 +89,7 @@ private:
 
     static void fix_post_nava_item(BinaryFile& data, const RandomizerWorld& world)
     {
-        ItemSource* nava_diamond_crest_source = world.item_source("Nava's Keep: Falling item revealed using Zolist's Stone (Diamond Crest)");
+        ItemSource* nava_diamond_crest_source = world.item_source("Nava's Keep: Zolist's Stone revealed item (Diamond Crest)");
 
         RoomStrings strings(MAP_432, data);
         stringtools::replace(strings.string(70), "the Diamond Crest", nava_diamond_crest_source->contents_name());
@@ -98,7 +98,7 @@ private:
 
     static void fix_lurvy_repairing_broken_armor(BinaryFile& data, const RandomizerWorld& world)
     {
-        ItemSource* lurvy_repair = world.item_source("Lurvy's Shop: Item obtained after repairing Broken Armor (Ancient Armor)");
+        ItemSource* lurvy_repair = world.item_source("Lurvy's Shop: Broken Armor repair (Ancient Armor)");
 
         RoomStrings strings(MAP_398, data);
 
@@ -109,8 +109,8 @@ private:
 
     static void fix_jess_blue_chest_items(BinaryFile& data, const RandomizerWorld& world)
     {
-        ItemSource* blue_chest_1 = world.item_source("Inoa: First item in Jess's blue chest (Jess's Letter)");
-        ItemSource* blue_chest_2 = world.item_source("Inoa: Second item in Jess's blue chest (Broken Armor)");
+        ItemSource* blue_chest_1 = world.item_source("Inoa: Jess's blue chest, 1st item (Jess's Letter)");
+        ItemSource* blue_chest_2 = world.item_source("Inoa: Jess's blue chest, 2nd item (Broken Armor)");
 
         RoomStrings strings(MAP_JESS_HOUSE_CHEST_OPENABLE, data);
         strings.string(13) = R"(\BReceived )" + blue_chest_1->contents_name() + ".";

@@ -1344,7 +1344,7 @@ namespace
 // open, the engine running, and Zane standing by the levers, so the
 // scene where he starts the engine never plays.
 //
-// meiaPuzzlesPresolved also starts Meia's Dream with the six puzzles
+// skipMeiaPuzzles also starts Meia's Dream with the six puzzles
 // solved and the six hub doors open. 0x020A stays clear, so Spy the Guy
 // still has to be won before the exit opens.
 void PatchDreams::alter_game_data(GameData& game_data)
@@ -1357,7 +1357,7 @@ void PatchDreams::alter_game_data(GameData& game_data)
     game_data.add_starting_flag(FLAG_BONAIRES_DREAM_BRIDGE_SCENE_SEEN);
     game_data.add_starting_flag(FLAG_OLENS_NIGHTMARE_ENGINE_STARTED);
 
-    if(!_meia_puzzles_presolved)
+    if(!_skip_meia_puzzles)
         return;
 
     for(const Flag& flag : {

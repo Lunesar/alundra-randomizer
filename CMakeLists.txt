@@ -193,7 +193,7 @@ target_compile_definitions(placement_remote_test PRIVATE
         "PLACEMENT_MULTIWORLD_FORMAT_FIXTURE=\"${CMAKE_SOURCE_DIR}/tests/fixtures/placement_multiworld_format.json\"")
 
 foreach(test IN ITEMS
-        meia_puzzles_presolved_option_test
+        skip_meia_puzzles_option_test
         progressive_logic_test
         shop_throw_test
         shop_capacity_test

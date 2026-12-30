@@ -46,17 +46,17 @@ private:
 
     static void apply_lurvy_shop_text(BinaryFile& data, const RandomizerWorld& world)
     {
-        ItemSource* lurvy_1 = shop_text_source(world, "Lurvy's Shop: Item #1 unique",
+        ItemSource* lurvy_1 = shop_text_source(world, "Lurvy's Shop: Item #1 One-time",
                                                "Lurvy's Shop: Item #1 (Herbs)");
-        ItemSource* lurvy_2 = shop_text_source(world, "Lurvy's Shop: Item #2 unique",
+        ItemSource* lurvy_2 = shop_text_source(world, "Lurvy's Shop: Item #2 One-time",
                                                "Lurvy's Shop: Item #2 (Strength Tonic)");
-        ItemSource* lurvy_3 = shop_text_source(world, "Lurvy's Shop: Item #3 unique",
+        ItemSource* lurvy_3 = shop_text_source(world, "Lurvy's Shop: Item #3 One-time",
                                                "Lurvy's Shop: Item #3 (Strength Elixyr)");
-        ItemSource* lurvy_4 = shop_text_source(world, "Lurvy's Shop: Item #4 unique",
+        ItemSource* lurvy_4 = shop_text_source(world, "Lurvy's Shop: Item #4 One-time",
                                                "Lurvy's Shop: Item #4 (Magic Elixyr)");
         ItemSource* lurvy_5_1 = world.item_source("Lurvy's Shop: Item #5 (Leather Armor)");
-        ItemSource* lurvy_5_2 = world.item_source("Lurvy's Shop: Item #5 replacement when bought once (Life Vessel)");
-        ItemSource* lurvy_5_3 = world.item_source("Lurvy's Shop: Item #5 replacement when bought twice (Wonder Essence)");
+        ItemSource* lurvy_5_2 = world.item_source("Lurvy's Shop: Item #5, 2nd stock (Life Vessel)");
+        ItemSource* lurvy_5_3 = world.item_source("Lurvy's Shop: Item #5, 3rd stock (Wonder Essence)");
 
         RoomStrings strings(MAP_398, data);
 
@@ -96,11 +96,11 @@ private:
 
     static void apply_naomi_shop_text(BinaryFile& data, const RandomizerWorld& world)
     {
-        ItemSource* naomi_1 = shop_text_source(world, "Naomi's Shop: Item #1 unique",
+        ItemSource* naomi_1 = shop_text_source(world, "Naomi's Shop: Item #1 One-time",
                                                "Naomi's Shop: Item #1 (Herbs)");
-        ItemSource* naomi_2 = shop_text_source(world, "Naomi's Shop: Item #2 unique",
+        ItemSource* naomi_2 = shop_text_source(world, "Naomi's Shop: Item #2 One-time",
                                                "Naomi's Shop: Item #2 (Strength Tonic)");
-        ItemSource* naomi_3 = shop_text_source(world, "Naomi's Shop: Item #3 unique",
+        ItemSource* naomi_3 = shop_text_source(world, "Naomi's Shop: Item #3 One-time",
                                                "Naomi's Shop: Item #3 (Magic Elixyr)");
         ItemSource* naomi_4 = world.item_source("Naomi's Shop: Item #4 (Life Vessel)");
 

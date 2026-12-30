@@ -25,11 +25,11 @@ constexpr uint32_t OLEN_FLAG = 0x4F9F580;
 constexpr uint32_t OLEN_ITEM = 0x4F9F582;
 
 const std::string OLEN_FALCON =
-    "Olen's Nightmare: Chest dropped after killing the 4 Murggs (timed) (Gilded Falcon)";
+    "Olen's Nightmare: Defeat murggs chest (Gilded Falcon)";
 const std::string WENDELL_HERBS =
-    "Wendell's Dream: Chest hidden behind stone column (Herbs)";
-const std::string NAOMI_UNIQUE_1 = "Naomi's Shop: Item #1 unique";
-const std::string LURVY_UNIQUE_4 = "Lurvy's Shop: Item #4 unique";
+    "Wendell's Dream: Hidden chest behind arch (Herbs)";
+const std::string NAOMI_UNIQUE_1 = "Naomi's Shop: Item #1 One-time";
+const std::string LURVY_UNIQUE_4 = "Lurvy's Shop: Item #4 One-time";
 
 void expect(bool condition, const std::string& message)
 {
@@ -147,17 +147,17 @@ void test_source_indices_survive_dropped_option_sources(const GameData& game_dat
 
         ItemSource* naomi = world.item_source(NAOMI_UNIQUE_1);
         expect(naomi->item() != nullptr && naomi->item()->name() == "Herbs",
-               "Fixed item did not land on Naomi's Shop: Item #1 unique");
+               "Fixed item did not land on Naomi's Shop: Item #1 One-time");
         ItemSource* lurvy = world.item_source(LURVY_UNIQUE_4);
         expect(!lurvy->can_contain_progression(),
-               "Lurvy's Shop: Item #4 unique was not marked without progression");
+               "Lurvy's Shop: Item #4 One-time was not marked without progression");
 
         Json serialized = options.to_json(game_data, world);
         expect(serialized["randomizerSettings"]["fixedItemSources"].at(NAOMI_UNIQUE_1) == "Herbs",
-               "to_json lost fixed Naomi's Shop: Item #1 unique after filtering");
+               "to_json lost fixed Naomi's Shop: Item #1 One-time after filtering");
         expect(serialized["randomizerSettings"]["itemSourcesWithoutProgression"].size() == 1
                && serialized["randomizerSettings"]["itemSourcesWithoutProgression"][0] == LURVY_UNIQUE_4,
-               "to_json lost non-progression Lurvy's Shop: Item #4 unique after filtering");
+               "to_json lost non-progression Lurvy's Shop: Item #4 One-time after filtering");
     }
 
     // Naming a disabled dream chest must be ignored without touching the shop
@@ -173,7 +173,7 @@ void test_source_indices_survive_dropped_option_sources(const GameData& game_dat
 
         ItemSource* naomi = world.item_source(NAOMI_UNIQUE_1);
         expect(naomi->item() == nullptr,
-               "Disabled dream fixedItemSources leaked onto Naomi's Shop: Item #1 unique");
+               "Disabled dream fixedItemSources leaked onto Naomi's Shop: Item #1 One-time");
         for(const ItemSource* source : world.item_sources())
         {
             if(source->shopsanity())

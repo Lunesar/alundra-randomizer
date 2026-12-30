@@ -45,7 +45,7 @@
 
         // If true, Meia's Dream starts with its six puzzles already solved and their doors open.
         // Spy the Guy still has to be won to leave. Only has an effect when "dreamsanity" is true.
-        "meiaPuzzlesPresolved": false
+        "skipMeiaPuzzles": false
     },
 
     "randomizerSettings": {
@@ -68,16 +68,16 @@
         // A dictionary used to define item sources that will always contain the same item (keys are item source names,
         // values are item names)
         "fixedItemSources": {
-            "Merrick's Shop: Item traded for 50 Gilded Falcons (Spirit Wand)": "Spirit Wand"
+            "Merrick's Shop: 50 Gilded Falcons (Spirit Wand)": "Spirit Wand"
         },
 
         // An array used to define item sources that will never contain an item required for progression
         "itemSourcesWithoutProgression": [
-            "Riverside Casino: 'Wheel of Fortune' second reward (Gilded Falcon)",
-            "Riverside Casino: 'Hit Your Mark' second reward (Gilded Falcon)",
-            "Riverside Casino: 'Slime Smash' second reward (Gilded Falcon)",
-            "Merrick's Shop: Item traded for 40 Gilded Falcons (Recovery Ring)",
-            "Merrick's Shop: Item traded for 45 Gilded Falcons (Life Vessel)"
+            "Riverside Casino: Wheel of Fortune 2nd prize (Gilded Falcon)",
+            "Riverside Casino: Hit Your Mark 2nd prize (Gilded Falcon)",
+            "Riverside Casino: Slime Smash 2nd prize (Gilded Falcon)",
+            "Merrick's Shop: 40 Gilded Falcons (Recovery Ring)",
+            "Merrick's Shop: 45 Gilded Falcons (Life Vessel)"
         ],
 
         // A dictionary used to define the amount of each item the randomizer will scatter across the world.

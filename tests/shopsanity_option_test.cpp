@@ -21,13 +21,13 @@ namespace
 {
 
 const std::vector<std::string> UNIQUE_SHELVES = {
-    "Naomi's Shop: Item #1 unique",
-    "Naomi's Shop: Item #2 unique",
-    "Naomi's Shop: Item #3 unique",
-    "Lurvy's Shop: Item #1 unique",
-    "Lurvy's Shop: Item #2 unique",
-    "Lurvy's Shop: Item #3 unique",
-    "Lurvy's Shop: Item #4 unique",
+    "Naomi's Shop: Item #1 One-time",
+    "Naomi's Shop: Item #2 One-time",
+    "Naomi's Shop: Item #3 One-time",
+    "Lurvy's Shop: Item #1 One-time",
+    "Lurvy's Shop: Item #2 One-time",
+    "Lurvy's Shop: Item #3 One-time",
+    "Lurvy's Shop: Item #4 One-time",
 };
 
 const std::vector<std::string> RESTOCK_SHELVES = {
@@ -192,7 +192,7 @@ void test_patch_writes_unique_sprite_price_and_flag_on(const GameData& game_data
         world.item_source(name)->item(herbs);
     for(const std::string& name : UNIQUE_SHELVES)
         world.item_source(name)->item(herbs);
-    world.item_source("Naomi's Shop: Item #1 unique")->item(holy_sword);
+    world.item_source("Naomi's Shop: Item #1 One-time")->item(holy_sword);
 
     uint32_t datas_bytes = 0x56C0100;
     BinaryFile datas(std::vector<uint8_t>(datas_bytes, 0));
