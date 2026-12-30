@@ -1252,6 +1252,10 @@ namespace
 // 0x02A9 and 0x02AA do the same in Bonaire's Dream. Map 42 script B[1]
 // stays parked on its wait, and map 41 script B[2] goes straight to
 // spawning the enemies and the rolling ball on the bridge.
+//
+// 0x00F8 does the same in Olen's Nightmare. Map 363 loads with the gate
+// open, the engine running, and Zane standing by the levers, so the
+// scene where he starts the engine never plays.
 void PatchDreams::alter_game_data(GameData& game_data)
 {
     if(!_enabled)
@@ -1260,6 +1264,7 @@ void PatchDreams::alter_game_data(GameData& game_data)
     game_data.add_starting_flag(FLAG_WENDELLS_DREAM_SLIMES_SCENE_SEEN);
     game_data.add_starting_flag(FLAG_BONAIRES_DREAM_CAVE_SCENE_SEEN);
     game_data.add_starting_flag(FLAG_BONAIRES_DREAM_BRIDGE_SCENE_SEEN);
+    game_data.add_starting_flag(FLAG_OLENS_NIGHTMARE_ENGINE_STARTED);
 }
 
 void PatchDreams::alter_datas_file(BinaryFile& data, const GameData&, const RandomizerWorld&)

@@ -50,6 +50,14 @@ namespace
     constexpr uint32_t OLEN_TIMER = 0x4F9F215;
     constexpr uint32_t OLEN_EXIT = 0x4F9F21F;
     constexpr uint32_t OLEN_EXIT_BYTES = 31;
+    // Offsets into the event code of map 363, the engine room.
+    constexpr uint32_t ZANE_SPAWN = 0x044;
+    constexpr uint32_t ZANE_TALK = 0x0BD;
+    constexpr uint32_t ZANE_HINT = 0x14F;
+    constexpr uint32_t OLEN_GATE = 0x1B8;
+    constexpr uint32_t OLEN_GATE_OPEN = 0x1CD;
+    constexpr uint32_t OLEN_ENGINE = 0x200;
+    constexpr uint32_t OLEN_ENGINE_ON = 0x208;
     constexpr uint32_t WENDELL_GATE = 0xB00324;
     constexpr uint32_t WENDELL_GATE_BYTES = 11;
     constexpr uint32_t WENDELL_FIGHT = 0xB0032F;
@@ -478,6 +486,65 @@ namespace
         PatchDreams(false).alter_game_data(off);
         check(!has_starting_flag(off, cave) && !has_starting_flag(off, bridge),
               "dreamsanity off set a Bonaire scene flag at new game");
+    }
+
+    // 0x00F8 skips the scene where Zane starts the engine in Olen's
+    // Nightmare. It is a starting flag only with dreamsanity on.
+    void check_olen_starting_flag()
+    {
+        const Flag engine = FLAG_OLENS_NIGHTMARE_ENGINE_STARTED;
+        check(engine.event_code() == 0x00F8, "The Olen engine flag is not 0x00F8");
+
+        GameData on;
+        check(!has_starting_flag(on, engine), "The Olen engine flag is a starting flag before the dream patch");
+        PatchDreams(true).alter_game_data(on);
+        check(has_starting_flag(on, engine), "dreamsanity on did not set the Olen engine flag at new game");
+        check(!has_starting_flag(on, FLAG_OLENS_NIGHTMARE_FALCON), "dreamsanity on marked the Olen chest as opened at new game");
+        for(const Flag& starting : on.starting_flags())
+            check(starting.event_code() != 0x00CD, "dreamsanity on set Olen's death flag at new game");
+
+        GameData off;
+        PatchDreams(false).alter_game_data(off);
+        check(!has_starting_flag(off, engine), "dreamsanity off set the Olen engine flag at new game");
+    }
+
+    // Map 363 keeps its vanilla tests of 0x00F8, which read the starting
+    // flag. The map is found through the map table.
+    void check_olen_engine_room(const BinaryFile& data)
+    {
+        const uint32_t map = data.get_long_le(0x28 + MAP_363 * 4);
+        const uint32_t end = data.get_long_le(0x28 + (MAP_363 + 1) * 4);
+        check(map != 0 && map < end && end <= data.size(), "Map 363 is missing from the map table");
+        const uint32_t sprites = map + data.get_long_le(map + 0x0C);
+        const uint32_t codes = sprites + data.get_long_le(sprites + 0x18);
+        check(codes > map && codes + OLEN_ENGINE_ON + 3 <= end, "Map 363 has no event code");
+
+        const auto target = [&](uint32_t at) {
+            return static_cast<uint32_t>(static_cast<int32_t>(at) + script_rel(data, codes + at + 3));
+        };
+        const auto tests = [&](uint32_t at, uint8_t opcode) {
+            return data.get_byte(codes + at) == opcode
+                && data.get_word_le(codes + at + 1) == FLAG_OLENS_NIGHTMARE_ENGINE_STARTED.event_code();
+        };
+
+        const uint8_t spawn[] = { 0x64, 0x80, 0x14, 0x04, 0xE8, 0x00, 0x20, 0x00, 0xFF };
+        check(tests(ZANE_SPAWN, 0x31) && target(ZANE_SPAWN) == ZANE_SPAWN + 13
+              && std::memcmp(data.buffer_pointer() + codes + ZANE_SPAWN + 5, spawn, sizeof(spawn)) == 0,
+              "Zane is not moved to the levers once 0x00F8 is on");
+
+        const uint8_t hint[] = { 0x0D, 0x83, 0x01, 0x39, 0x11 };
+        check(tests(ZANE_TALK, 0x30) && target(ZANE_TALK) == ZANE_HINT
+              && std::memcmp(data.buffer_pointer() + codes + ZANE_HINT, hint, sizeof(hint)) == 0,
+              "Talking to Zane does not skip the engine scene once 0x00F8 is on");
+
+        check(tests(OLEN_GATE, 0x30) && target(OLEN_GATE) == OLEN_GATE_OPEN
+              && data.get_byte(codes + OLEN_GATE_OPEN + 1) == 0xFF,
+              "The engine room gate is not left open once 0x00F8 is on");
+
+        const uint8_t running[] = { 0x1A, 0x04, 0xFF };
+        check(tests(OLEN_ENGINE, 0x30) && target(OLEN_ENGINE) == OLEN_ENGINE_ON
+              && std::memcmp(data.buffer_pointer() + codes + OLEN_ENGINE_ON, running, sizeof(running)) == 0,
+              "The engine does not run once 0x00F8 is on");
     }
 
     void check_wendell_exit(const BinaryFile& data)
@@ -1011,6 +1078,7 @@ namespace
         check_aligned_headers(data);
         check_signs_and_scripts(data);
         check_olen_exit(data);
+        check_olen_engine_room(data);
         check_wendell_exit(data);
         check_wendell_actor(data);
         check_bonaire_exit(data);
@@ -1072,6 +1140,7 @@ namespace
         check(std::memcmp(data.buffer_pointer() + OLEN_ENTITY, sign.data(), sign.size()) == 0,
               "Olen's sign entity moved after Cephas");
         check_olen_exit(data);
+        check_olen_engine_room(data);
         check_wendell_exit(data);
         check_wendell_actor(data);
         check_bonaire_exit(data);
@@ -1133,6 +1202,7 @@ int main()
     {
         check_wendell_starting_flag();
         check_bonaire_starting_flags();
+        check_olen_starting_flag();
         check_dream_entrances();
         check_wendell_actor_guard();
         check_option_off_changes_nothing();

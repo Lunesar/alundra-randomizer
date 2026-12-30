@@ -173,6 +173,15 @@ constexpr Flag FLAG_BONAIRES_DREAM_CAVE_SCENE_SEEN = Flag(0xD389, 1);
 // rolling ball. Once the flag is on, B[2] jumps straight to that spawn.
 constexpr Flag FLAG_BONAIRES_DREAM_BRIDGE_SCENE_SEEN = Flag(0xD389, 2);
 
+// Event code 0x00F8. Olen's Nightmare (map 363) script C[1] sets it in
+// the scene where Zane opens the gate and starts the engine. It is the
+// only lasting flag that scene sets. Once it is on, A[3] puts Zane by
+// the levers, C[4] leaves the gate raised, C[7] starts the engine, and
+// C[1] only repeats the lever order when Zane is talked to. With
+// dreamsanity on, PatchDreams sets it at new game, so the scene never
+// plays. No script edit is needed.
+constexpr Flag FLAG_OLENS_NIGHTMARE_ENGINE_STARTED = Flag(0xD353, 0);
+
 // Speaker lines that had no permanent bit of their own. PatchApplyHintText
 // sets each one when that line has been dismissed. New game leaves them clear.
 // 0x0058 is the next spare code and is not used: Jess has no safe byte.
