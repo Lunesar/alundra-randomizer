@@ -97,9 +97,16 @@ namespace
     constexpr uint32_t KLINE_EXIT_BYTES = 18;
     constexpr uint32_t ELENE_TAILS[] = { 0x5E169A5, 0x5E5FF25, 0x5EA9A69, 0x5EF303B };
     constexpr uint32_t ELENE_TAIL_BYTES = 15;
-    constexpr uint32_t MEIA_STORY = 0x5F7E506;
-    constexpr uint32_t MEIA_EXIT = 0x5FF7485;
-    constexpr uint32_t MEIA_EXIT_BYTES = 18;
+    constexpr uint32_t MEIA_HUB_PORTALS = 0x5F57C48;
+    constexpr uint32_t MEIA_EXIT = 0x5F57CA8;
+    constexpr uint32_t MEIA_PORTAL_BYTES = 12;
+    constexpr uint32_t MEIA_EXIT_DOOR = 0x5F7DD70;
+    constexpr uint32_t MEIA_OPENING = 0x5F7DE9C;
+    constexpr uint32_t MEIA_OPENING_SPAWN = 0x5F7DEA6;
+    constexpr uint32_t MEIA_CLEARED = 0x5F7E503;
+    // In file order: puzzles 4, 1, 3, 2, 5, 6.
+    constexpr uint32_t MEIA_FLASHBACKS[] = { 0x5FB99B5, 0x5FB99E1, 0x5FB9A0F, 0x5FB9A3D, 0x5FF7425, 0x5FF7459 };
+    constexpr uint32_t MEIA_FLASHBACK_BYTES = 18;
 
     void check(bool condition, const std::string& message)
     {
@@ -170,8 +177,14 @@ namespace
             { ELENE_TAILS[1], ELENE_TAILS[1] + ELENE_TAIL_BYTES },
             { ELENE_TAILS[2], ELENE_TAILS[2] + ELENE_TAIL_BYTES },
             { ELENE_TAILS[3], ELENE_TAILS[3] + ELENE_TAIL_BYTES },
-            { MEIA_STORY, MEIA_STORY + 3 },
-            { MEIA_EXIT, MEIA_EXIT + MEIA_EXIT_BYTES },
+            { MEIA_EXIT, MEIA_EXIT + 2 * MEIA_PORTAL_BYTES },
+            { MEIA_OPENING_SPAWN, MEIA_OPENING_SPAWN + 2 },
+            { MEIA_FLASHBACKS[0] + 6, MEIA_FLASHBACKS[0] + MEIA_FLASHBACK_BYTES },
+            { MEIA_FLASHBACKS[1] + 6, MEIA_FLASHBACKS[1] + MEIA_FLASHBACK_BYTES },
+            { MEIA_FLASHBACKS[2] + 6, MEIA_FLASHBACKS[2] + MEIA_FLASHBACK_BYTES },
+            { MEIA_FLASHBACKS[3] + 6, MEIA_FLASHBACKS[3] + MEIA_FLASHBACK_BYTES },
+            { MEIA_FLASHBACKS[4] + 6, MEIA_FLASHBACKS[4] + MEIA_FLASHBACK_BYTES },
+            { MEIA_FLASHBACKS[5] + 6, MEIA_FLASHBACKS[5] + MEIA_FLASHBACK_BYTES },
             { GILES_BOSS_GATE, GILES_BOSS_GATE + 3 },
             { GILES_BOSS_EXIT, GILES_BOSS_EXIT + GILES_BOSS_EXIT_BYTES },
         };
@@ -819,22 +832,98 @@ namespace
 
     void check_meia_exit(const BinaryFile& data)
     {
-        check(data.get_byte(MEIA_EXIT) == 0x11, "Meia's exit leaves Alundra frozen");
-        check_inoa_warp(data, MEIA_EXIT + 1, "Meia's exit");
-        check(data.get_byte(MEIA_EXIT + 9) == 0xFF, "Meia's exit does not end the script");
-        check(data.get_byte(MEIA_EXIT + MEIA_EXIT_BYTES) == 0xFF, "Meia's clear script lost its End");
-        for(uint32_t address = MEIA_EXIT + 10; address < MEIA_EXIT + MEIA_EXIT_BYTES; ++address)
-            check(data.get_byte(address) == 0x01, "Meia's house warp was not fully replaced");
-        check(data.get_byte(MEIA_STORY - 3) == 0x05 && data.get_word_le(MEIA_STORY - 2) == 0x020A,
-              "Meia's puzzle flag was removed");
-        check(data.get_byte(MEIA_STORY) == 0x00 && data.get_byte(MEIA_STORY + 1) == 0x00
-              && data.get_byte(MEIA_STORY + 2) == 0x00,
-              "Meia's I Spy goodbye does not skip the story flag");
-        check(data.get_byte(MEIA_STORY + 3) == 0x19, "Meia's conversation no longer dismisses the speaker");
-        const uint16_t flags[] = { 0x0211, 0x067E, 0x01E4 };
-        const uint16_t maps[] = { 393 };
-        check_no_story(data, MEIA_EXIT, MEIA_EXIT + MEIA_EXIT_BYTES, flags, 3, maps, 1, "Meia's exit");
-        check_no_story(data, MEIA_STORY, MEIA_STORY + 3, flags, 3, maps, 0, "Meia's story flag");
+        check(data.get_long_le(0x28 + MAP_440 * 4) == 0x5F57800
+              && data.get_long_le(0x28 + MAP_441 * 4) == 0x5F93000
+              && data.get_long_le(0x28 + MAP_442 * 4) == 0x5FD0800,
+              "Meia's Dream maps are not where the edits expect them");
+
+        for(uint32_t index = 0; index < 2; ++index)
+        {
+            const uint32_t at = MEIA_EXIT + index * MEIA_PORTAL_BYTES;
+            check(data.get_byte(at) == 25 + index && data.get_byte(at + 1) == 9
+                  && data.get_byte(at + 2) == 25 + index && data.get_byte(at + 3) == 9,
+                  "Meia's exit portal moved");
+            check(data.get_word_le(at + 4) == MAP_INOA_RANDOMIZER, "Meia's exit portal does not lead to Inoa");
+            check(data.get_byte(at + 6) == 20 && data.get_byte(at + 7) == 20 && data.get_byte(at + 8) == 10,
+                  "Meia's exit portal does not land at (20, 20)");
+            check(data.get_byte(at + 9) == 0x00 && data.get_word_le(at + 10) == 0x504A,
+                  "Meia's exit portal lost the dream animation");
+        }
+        check(data.get_byte(MEIA_EXIT + 2 * MEIA_PORTAL_BYTES + 2) == 0xFF, "Meia's hub has more portals than expected");
+        for(uint32_t at = MEIA_HUB_PORTALS; at < MEIA_EXIT; at += MEIA_PORTAL_BYTES)
+        {
+            const uint16_t map = data.get_word_le(at + 4);
+            check(map == MAP_441 || map == MAP_442 || map == MAP_468, "Meia's hub has another way out");
+        }
+
+        // Winning Spy the Guy still records 0x020A, and B[7] still leaves
+        // the exit door open on a later visit.
+        const uint8_t cleared[] = { 0x05, 0x0A, 0x02, 0x05, 0xE4, 0x01, 0x19 };
+        check(std::memcmp(data.buffer_pointer() + MEIA_CLEARED, cleared, sizeof(cleared)) == 0,
+              "Winning Spy the Guy does not record 0x020A");
+        const uint8_t door[] = { 0x30, 0x0A, 0x02, 0x3B, 0x00 };
+        check(std::memcmp(data.buffer_pointer() + MEIA_EXIT_DOOR, door, sizeof(door)) == 0
+              && data.get_byte(MEIA_EXIT_DOOR + 0x3B) == 0xFF,
+              "Meia's exit door does not stay open once 0x020A is on");
+    }
+
+    void check_meia_scenes(const BinaryFile& data)
+    {
+        struct Expected
+        {
+            uint16_t flag;
+            uint16_t map;
+            uint8_t x;
+            uint8_t y;
+            uint8_t z;
+        };
+        const Expected expected[] = {
+            { 0x020E, MAP_441, 39, 45, 6 },
+            { 0x020B, MAP_441, 11, 12, 4 },
+            { 0x020D, MAP_441, 12, 46, 7 },
+            { 0x020C, MAP_441, 40, 11, 3 },
+            { 0x020F, MAP_442, 11, 12, 4 },
+            { 0x0210, MAP_442, 11, 46, 5 },
+        };
+        const uint16_t flags[] = { FLAG_HUD_ALLOWED.event_code() };
+        const uint16_t maps[] = { 308, 309, 310 };
+        for(size_t index = 0; index < 6; ++index)
+        {
+            const uint32_t at = MEIA_FLASHBACKS[index];
+            const Expected& want = expected[index];
+            const std::string name = "Meia's flashback for flag " + hex(want.flag);
+
+            // The puzzle gate and the wait are untouched.
+            const uint32_t gate = at - 0x19;
+            check(data.get_byte(gate) == 0x30 && data.get_word_le(gate + 1) == want.flag
+                  && gate + static_cast<uint32_t>(script_rel(data, gate + 3)) == at + MEIA_FLASHBACK_BYTES,
+                  name + " lost its solved test");
+            check(data.get_byte(at - 0x14) == 0x00 && data.get_byte(at - 0x13) == 0x3B
+                  && data.get_byte(at - 0x05) == 0x2C,
+                  name + " lost its wait for the solved puzzle");
+            check(data.get_byte(at) == 0x10 && data.get_byte(at + 3) == 0x05 && data.get_word_le(at + 4) == want.flag,
+                  name + " does not record the solved puzzle");
+
+            const uint32_t reload = at + 6;
+            check(data.get_byte(reload) == 0x11, name + " leaves Alundra frozen");
+            check(data.get_byte(reload + 1) == 0x53 && data.get_word_le(reload + 2) == want.map,
+                  name + " does not reload its own room");
+            check(data.get_byte(reload + 4) == want.x && data.get_byte(reload + 5) == want.y
+                  && data.get_byte(reload + 6) == want.z,
+                  name + " does not land where the flashback returned");
+            check(data.get_byte(reload + 7) == 0x00 && data.get_byte(reload + 8) == 0x00,
+                  name + " changed the return transition");
+            check(data.get_byte(reload + 9) == 0xFF && data.get_byte(at + MEIA_FLASHBACK_BYTES) == 0xFF,
+                  name + " does not end the script");
+            check_no_story(data, reload, at + MEIA_FLASHBACK_BYTES, flags, 1, maps, 3, name.c_str());
+        }
+
+        check(data.get_byte(MEIA_OPENING) == 0x3B, "Meia's arrival test on the hub changed");
+        check(data.get_byte(MEIA_OPENING_SPAWN) == 0x00 && data.get_byte(MEIA_OPENING_SPAWN + 1) == 0x00,
+              "Meia's opening scene still plays on the hub");
+        const uint8_t place[] = { 0x64, 0x81, 0x6C, 0x03, 0x98, 0x03, 0x10, 0x00, 0x5B, 0x81, 0x00, 0x10, 0xFF };
+        check(std::memcmp(data.buffer_pointer() + MEIA_OPENING_SPAWN + 2, place, sizeof(place)) == 0,
+              "Alundra is not placed on Meia's hub");
     }
 
     void check_elene_exit(const BinaryFile& data)
@@ -1086,6 +1175,7 @@ namespace
         check_nestus_exit(data);
         check_kline_exit(data);
         check_meia_exit(data);
+        check_meia_scenes(data);
         check_elene_exit(data);
         check_shifted_bytes(data, before);
         check_strings(data, inoa_before, c2_before);
@@ -1148,6 +1238,7 @@ namespace
         check_nestus_exit(data);
         check_kline_exit(data);
         check_meia_exit(data);
+        check_meia_scenes(data);
         check_elene_exit(data);
     }
 

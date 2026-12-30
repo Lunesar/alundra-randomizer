@@ -1146,54 +1146,139 @@ namespace
         data.set_bytes(EXIT, leave, sizeof(leave));
     }
 
-    // Map 442 script B[6] is the clear: the last tile, then fn 0x12.
-    // It sets 0x0211, clears 0x067E, and ChangeMaps to map 393, Myra's
-    // house. 0x067E is FLAG_HUD_ALLOWED, so that FlagOff must not run.
-    // 0x0211 is only read inside this dream. Leaving it clear means a
-    // later visit has to satisfy the same tile again. There is no boss
-    // and no beaten flag.
+    // The way out of Meia's Dream is the middle north door on the hub,
+    // map 440. Its two portals, (25, 9) and (26, 9), lead to map 387,
+    // Myra's bedroom, at (34, 9). That bedroom reads 0x01E4 and plays the
+    // water mill scene, and walking out of it lands on map 248, another
+    // story version of Inoa.
     //
-    // Map 440 script C[25] is the I Spy goodbye on the hub. After the
-    // dialog it sets 0x020A, sets 0x01E4, and deactivates Meia. 0x01E4
-    // is read by the entry house and two town maps. Three Breaks take
-    // its place. Break yields one frame and the script continues into
-    // DeactivateEntity. Byte 0x01 is the Data Logic Error halt, and the
-    // program counter stays on that byte. 0x020A is read only on map
-    // 440 and stays, so a solved switch can stay solved.
+    // Both portals now lead straight to Inoa at (20, 20), z 10, so the
+    // bedroom never loads. A portal record is x1, y1, x2, y2, the map,
+    // x, y, z, a spare byte, and the flags. The flags stay 0x504A: that
+    // is already transition 4 and sound 0x49, the dream animation.
+    //
+    // Winning Spy the Guy (C[25]) sets 0x020A. B[7] keeps the door shut
+    // until then and leaves it open on every later load. 0x020A is the
+    // only record that the dream is cleared, and it stays vanilla. There
+    // is no boss and no spare beaten bit. C[25] also sets 0x01E4,
+    // FLAG_UNDERGROUND_WATERWAY_OPENED, which every new game already has
+    // on, so that is left alone too.
+    //
+    // Map 442 script B[6] looks like another exit, but it sits in an
+    // unused room that no hub door leads to. It is left as it is.
     void leave_meias_dream(BinaryFile& data)
     {
-        constexpr uint32_t EXIT = 0x5FF7485;
-        constexpr uint32_t EXIT_BYTES = 18;
-        constexpr uint32_t STORY = 0x5F7E506;
-        constexpr uint8_t ENDING[] = {
-            0x10,
-            0x1A, 0x00,
-            0x05, 0x11, 0x02,
-            0x06, 0x7E, 0x06,
-            0x53, 0x89, 0x01, 0x24, 0x33, 0x01, 0x00, 0x00,
-            0x00
+        constexpr uint32_t EXIT = 0x5F57CA8;
+        constexpr uint32_t PORTAL_BYTES = 12;
+        constexpr uint8_t BEDROOM[] = {
+            25, 9, 25, 9, 0x83, 0x01, 34, 9, 0, 0x00, 0x4A, 0x50,
+            26, 9, 26, 9, 0x83, 0x01, 34, 9, 0, 0x00, 0x4A, 0x50
         };
-        constexpr uint8_t STORY_ON[] = { 0x05, 0xE4, 0x01 };
-        constexpr uint8_t PUZZLE_ON[] = { 0x05, 0x0A, 0x02 };
-        constexpr uint8_t HIDE[] = { 0x19 };
-        static_assert(sizeof(ENDING) == EXIT_BYTES);
-        constexpr uint8_t SCRIPT_END[] = { 0xFF };
-        expect_bytes(data, EXIT, ENDING, sizeof(ENDING), "the vanilla Meia house warp");
-        expect_bytes(data, EXIT + EXIT_BYTES, SCRIPT_END, sizeof(SCRIPT_END), "the end of Meia's clear script");
-        expect_bytes(data, STORY - 3, PUZZLE_ON, sizeof(PUZZLE_ON), "Meia's puzzle flag");
-        expect_bytes(data, STORY, STORY_ON, sizeof(STORY_ON), "Meia's story flag");
-        expect_bytes(data, STORY + 3, HIDE, sizeof(HIDE), "Meia's conversation end");
+        constexpr uint8_t LEAVE[] = {
+            25, 9, 25, 9, MAP_INOA_RANDOMIZER & 0xFF, MAP_INOA_RANDOMIZER >> 8, 20, 20, 10, 0x00, 0x4A, 0x50,
+            26, 9, 26, 9, MAP_INOA_RANDOMIZER & 0xFF, MAP_INOA_RANDOMIZER >> 8, 20, 20, 10, 0x00, 0x4A, 0x50
+        };
+        static_assert(sizeof(BEDROOM) == 2 * PORTAL_BYTES && sizeof(LEAVE) == sizeof(BEDROOM));
+        static_assert(((0x4A & 0x70) >> 4) == dream_signs::DREAM_TRANSITION);
+        expect_bytes(data, EXIT, BEDROOM, sizeof(BEDROOM), "the vanilla Meia exit portals");
 
-        uint8_t leave[EXIT_BYTES];
-        for(size_t index = 0; index < sizeof(leave); ++index)
-            leave[index] = 0x01;
-        leave[0] = 0x11;
-        write_inoa_warp(leave + 1);
-        leave[9] = 0xFF;
+        data.set_bytes(EXIT, LEAVE, sizeof(LEAVE));
+    }
 
-        constexpr uint8_t SKIP_STORY[] = { 0x00, 0x00, 0x00 };
-        data.set_bytes(EXIT, leave, sizeof(leave));
-        data.set_bytes(STORY, SKIP_STORY, sizeof(SKIP_STORY));
+    // Each of the six puzzle rooms in Meia's Dream ends on a platform.
+    // Its script ends at once if the puzzle's flag is on. Otherwise a
+    // Break comes first, then it waits until Alundra stands on the
+    // platform and the statue is gone. The tail takes control, sets the
+    // flag (0x020B to 0x0210), clears 0x067E (FLAG_HUD_ALLOWED), and
+    // ChangeMaps to a flashback on maps 308-310. The flashback only
+    // animates and talks, then returns control, sets 0x067E again, and
+    // warps back to the same room.
+    //
+    // The wait and the FlagOn stay, so the puzzle still has to be solved
+    // and still counts. The 12 bytes after the FlagOn now return control
+    // and use the flashback's own return warp. 0x067E is never cleared.
+    // The room is reloaded rather than left running, because some
+    // platforms are gone by the end of the puzzle and the reload brings
+    // them back. The Break ahead of the wait keeps this warp out of the
+    // map loader's setup pass.
+    void skip_meia_flashbacks(BinaryFile& data)
+    {
+        struct Flashback
+        {
+            uint32_t tail;
+            uint16_t flag;
+            uint16_t scene_map;
+            uint8_t scene_x;
+            uint8_t scene_y;
+            uint16_t room_map;
+            uint8_t x;
+            uint8_t y;
+            uint8_t z;
+            const char* label;
+        };
+        constexpr Flashback FLASHBACKS[] = {
+            { 0x5FB99E1, 0x020B, 309, 10, 20, MAP_441, 11, 12, 4, "the vanilla Meia flashback 1 warp" },
+            { 0x5FB9A3D, 0x020C, 309, 15, 50, MAP_441, 40, 11, 3, "the vanilla Meia flashback 2 warp" },
+            { 0x5FB9A0F, 0x020D, 309, 38, 47, MAP_441, 12, 46, 7, "the vanilla Meia flashback 3 warp" },
+            { 0x5FB99B5, 0x020E, 309, 40, 15, MAP_441, 39, 45, 6, "the vanilla Meia flashback 4 warp" },
+            { 0x5FF7425, 0x020F, 308, 15, 21, MAP_442, 11, 12, 4, "the vanilla Meia flashback 5 warp" },
+            { 0x5FF7459, 0x0210, 310, 7, 57, MAP_442, 11, 46, 5, "the vanilla Meia flashback 6 warp" },
+        };
+        constexpr uint32_t KEPT_BYTES = 6;
+        constexpr uint32_t TAIL_BYTES = 19;
+        constexpr uint32_t WAIT_BYTES = 0x14;
+
+        for(const Flashback& flashback : FLASHBACKS)
+        {
+            uint8_t ending[TAIL_BYTES] = {
+                0x10,
+                0x1A, 0x00,
+                0x05, 0x00, 0x00,
+                0x06, 0x7E, 0x06,
+                0x53, static_cast<uint8_t>(flashback.scene_map & 0xFF), static_cast<uint8_t>(flashback.scene_map >> 8),
+                flashback.scene_x, flashback.scene_y, 0x01, 0x00, 0x00,
+                0x00,
+                0xFF
+            };
+            write_flag(ending + 3, 0x05, flashback.flag);
+            expect_bytes(data, flashback.tail, ending, sizeof(ending), flashback.label);
+            constexpr uint8_t WAIT[] = { 0x00, 0x3B };
+            expect_bytes(data, flashback.tail - WAIT_BYTES, WAIT, sizeof(WAIT), "the wait before a Meia flashback");
+
+            const uint8_t reload[TAIL_BYTES - KEPT_BYTES - 1] = {
+                0x11,
+                0x53, static_cast<uint8_t>(flashback.room_map & 0xFF), static_cast<uint8_t>(flashback.room_map >> 8),
+                flashback.x, flashback.y, flashback.z, 0x00, 0x00,
+                0xFF,
+                0x00, 0x00
+            };
+            data.set_bytes(flashback.tail + KEPT_BYTES, reload, sizeof(reload));
+        }
+    }
+
+    // Map 440 script B[10] runs when Alundra arrives at (36, 59), where
+    // the sign lands him. It activates entity 0x12, whose C[6] plays the
+    // opening scene, and moves Alundra to (36, 57). Nothing records that
+    // the scene was seen, so it plays on every entry. C[6] only walks,
+    // talks, and removes itself. Two Breaks replace the Activate. The
+    // move stays. The six scenes where Meia opens a door are not touched.
+    void skip_meia_opening_scene(BinaryFile& data)
+    {
+        constexpr uint32_t ARRIVAL = 0x5F7DE9C;
+        constexpr uint32_t SPAWN = 0x5F7DEA6;
+        constexpr uint8_t OPENING[] = {
+            0x3B, 0x24, 0x24, 0x3B, 0x3B, 0x04, 0x04,
+            0x04, 0x11, 0x00,
+            0x2D, 0x12,
+            0x64, 0x81, 0x6C, 0x03, 0x98, 0x03, 0x10, 0x00,
+            0x5B, 0x81, 0x00, 0x10,
+            0xFF
+        };
+        static_assert(ARRIVAL + 10 == SPAWN);
+        expect_bytes(data, ARRIVAL, OPENING, sizeof(OPENING), "Meia's opening scene on the hub");
+
+        constexpr uint8_t SKIP[] = { 0x00, 0x00 };
+        data.set_bytes(SPAWN, SKIP, sizeof(SKIP));
     }
 
     // Each Hidden Eye arena, maps 435–438, ends its talk by setting
@@ -1282,5 +1367,7 @@ void PatchDreams::alter_datas_file(BinaryFile& data, const GameData&, const Rand
     leave_nestus_dream(data);
     leave_klines_nightmare(data);
     leave_meias_dream(data);
+    skip_meia_flashbacks(data);
+    skip_meia_opening_scene(data);
     leave_elenes_dream(data);
 }
