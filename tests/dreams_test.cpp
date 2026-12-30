@@ -61,8 +61,12 @@ namespace
     constexpr uint32_t WENDELL_SCENE = 0xB00130;
     constexpr uint32_t BONAIRE_GATE = 0xB91164;
     constexpr uint32_t BONAIRE_GATE_BYTES = 5;
+    constexpr uint32_t BONAIRE_FANFARE = 0xB911C8;
+    constexpr uint32_t BONAIRE_AFTER_FANFARE = 0xB911CC;
     constexpr uint32_t BONAIRE_EXIT = 0xB911D7;
     constexpr uint32_t BONAIRE_EXIT_BYTES = 15;
+    constexpr uint32_t BONAIRE_CAVE_SCENE = 0xA8C2BD;
+    constexpr uint32_t BONAIRE_BRIDGE_SCENE = 0xA4B7BB;
     constexpr uint32_t GILES_SPAWN = 0x1994630;
     constexpr uint32_t GILES_SPAWN_BYTES = 15;
     constexpr uint32_t GILES_EXIT = 0x199464C;
@@ -145,6 +149,7 @@ namespace
             { WENDELL_EXIT, WENDELL_EXIT + WENDELL_EXIT_BYTES },
             { WENDELL_ACTOR, WENDELL_ACTOR + 3 },
             { BONAIRE_GATE, BONAIRE_GATE + BONAIRE_GATE_BYTES },
+            { BONAIRE_AFTER_FANFARE, BONAIRE_AFTER_FANFARE + 3 },
             { BONAIRE_EXIT, BONAIRE_EXIT + BONAIRE_EXIT_BYTES },
             { GILES_SPAWN, GILES_SPAWN + GILES_SPAWN_BYTES },
             { GILES_EXIT, GILES_EXIT + GILES_EXIT_BYTES },
@@ -446,6 +451,35 @@ namespace
         check(off.starting_flags().size() == before, "Dreamsanity off changed the starting flags");
     }
 
+    // 0x02A9 and 0x02AA skip two Bonaire scenes. They are starting flags
+    // only with dreamsanity on. The neighbours on that byte, the opening
+    // scene (0x02A8) and the first key chest (0x02AB), stay clear.
+    void check_bonaire_starting_flags()
+    {
+        const Flag cave = FLAG_BONAIRES_DREAM_CAVE_SCENE_SEEN;
+        const Flag bridge = FLAG_BONAIRES_DREAM_BRIDGE_SCENE_SEEN;
+        check(cave.event_code() == 0x02A9, "The Bonaire cave scene flag is not 0x02A9");
+        check(bridge.event_code() == 0x02AA, "The Bonaire bridge scene flag is not 0x02AA");
+
+        GameData on;
+        check(!has_starting_flag(on, cave) && !has_starting_flag(on, bridge),
+              "A Bonaire scene flag is a starting flag before the dream patch");
+        PatchDreams(true).alter_game_data(on);
+        check(has_starting_flag(on, cave), "dreamsanity on did not set the Bonaire cave scene flag at new game");
+        check(has_starting_flag(on, bridge), "dreamsanity on did not set the Bonaire bridge scene flag at new game");
+        for(const Flag& starting : on.starting_flags())
+        {
+            check(starting.event_code() != 0x02A8, "dreamsanity on set the Bonaire opening scene flag at new game");
+            check(starting.event_code() != 0x02AB, "dreamsanity on marked the Bonaire key chest as opened at new game");
+        }
+        check(!has_starting_flag(on, FLAG_BONAIRES_DREAM_BOSS), "dreamsanity on marked the Bonaire boss as beaten at new game");
+
+        GameData off;
+        PatchDreams(false).alter_game_data(off);
+        check(!has_starting_flag(off, cave) && !has_starting_flag(off, bridge),
+              "dreamsanity off set a Bonaire scene flag at new game");
+    }
+
     void check_wendell_exit(const BinaryFile& data)
     {
         const uint16_t beaten = FLAG_WENDELLS_DREAM_BOSS.event_code();
@@ -557,16 +591,33 @@ namespace
         check(static_cast<uint32_t>(static_cast<int32_t>(BONAIRE_GATE) + script_rel(data, BONAIRE_GATE + 3))
               == BONAIRE_EXIT,
               "A beaten Bonaire boss does not leave");
+        const uint8_t fanfare[] = { 0x78, 0x23, 0x00, 0x00 };
+        check(std::memcmp(data.buffer_pointer() + BONAIRE_FANFARE, fanfare, sizeof(fanfare)) == 0,
+              "Bonaire's victory fanfare call changed");
+        check(data.get_byte(BONAIRE_AFTER_FANFARE) == 0x02, "Bonaire's closing scene is not skipped after the fanfare");
+        check(static_cast<uint32_t>(static_cast<int32_t>(BONAIRE_AFTER_FANFARE) + script_rel(data, BONAIRE_AFTER_FANFARE + 1))
+              == BONAIRE_EXIT,
+              "Bonaire's fanfare does not lead to the exit");
         check(data.get_byte(BONAIRE_EXIT) == 0x05, "Bonaire's exit does not record the beaten boss");
         check(data.get_word_le(BONAIRE_EXIT + 1) == beaten, "Bonaire's exit writes the wrong flag");
         check(data.get_byte(BONAIRE_EXIT + 3) == 0x11, "Bonaire's exit leaves Alundra frozen");
-        check_inoa_warp(data, BONAIRE_EXIT + 4, "Bonaire's exit");
-        check(data.get_byte(BONAIRE_EXIT + 12) == 0xFF, "Bonaire's exit does not end the script");
+        check(data.get_byte(BONAIRE_EXIT + 4) == 0x00, "Bonaire's exit warps during the map setup pass");
+        check_inoa_warp(data, BONAIRE_EXIT + 5, "Bonaire's exit");
+        check(data.get_byte(BONAIRE_EXIT + 13) == 0xFF, "Bonaire's exit does not end the script");
         check(data.get_byte(BONAIRE_EXIT + BONAIRE_EXIT_BYTES) == 0xFF, "Bonaire's boss script lost its End");
         const uint16_t flags[] = { 0x012B };
         const uint16_t maps[] = { 196 };
         check_no_story(data, BONAIRE_GATE, BONAIRE_GATE + BONAIRE_GATE_BYTES, flags, 1, maps, 1, "Bonaire's flag test");
         check_no_story(data, BONAIRE_EXIT, BONAIRE_EXIT + BONAIRE_EXIT_BYTES, flags, 1, maps, 1, "Bonaire's exit");
+
+        // Both skipped scenes keep their vanilla tests, which read the
+        // starting flags.
+        const uint8_t cave[] = { 0x35, 0xA9, 0x02 };
+        check(std::memcmp(data.buffer_pointer() + BONAIRE_CAVE_SCENE, cave, sizeof(cave)) == 0,
+              "The Bonaire cave scene does not wait on 0x02A9");
+        const uint8_t bridge[] = { 0x30, 0xAA, 0x02, 0xE2, 0x00 };
+        check(std::memcmp(data.buffer_pointer() + BONAIRE_BRIDGE_SCENE, bridge, sizeof(bridge)) == 0,
+              "The Bonaire bridge scene does not test 0x02AA");
     }
 
     void check_giles_exit(const BinaryFile& data)
@@ -1081,6 +1132,7 @@ int main()
     try
     {
         check_wendell_starting_flag();
+        check_bonaire_starting_flags();
         check_dream_entrances();
         check_wendell_actor_guard();
         check_option_off_changes_nothing();

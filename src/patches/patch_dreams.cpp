@@ -778,9 +778,24 @@ namespace
     // 0x066B and jumps to the warp. The first visit still fights. A
     // later visit warps on entering that rectangle. Maps 41 and 42 are
     // not touched, and map 47 does not slide.
+    //
+    // When the boss is gone, the call at 0xB911C8 plays the victory
+    // fanfare at 0xB911EB and returns control. FlagOn 0x83F7 then lets
+    // the player talk to Bonaire, and B[1] waits until the closing scene
+    // has removed entity 3. That FlagOn becomes a jump to the exit, so
+    // the warp follows the fanfare. The skipped scene only sets
+    // temporary flags.
+    //
+    // A Break sits before ChangeMap. The portal from map 41 lands at
+    // (10, 27), inside the rectangle, so a later visit reaches this tail
+    // during the map loader's setup pass. The loader clears any ChangeMap
+    // request made in that pass, which left the player in an empty room.
+    // The Break moves the warp to the next frame, as on map 449.
     void leave_bonaires_dream(BinaryFile& data)
     {
         constexpr uint32_t GATE = 0xB91164;
+        constexpr uint32_t FANFARE = 0xB911C8;
+        constexpr uint32_t AFTER_FANFARE = 0xB911CC;
         constexpr uint32_t EXIT = 0xB911D7;
         constexpr uint32_t EXIT_BYTES = 15;
         const uint16_t BEATEN = FLAG_BONAIRES_DREAM_BOSS.event_code();
@@ -791,10 +806,22 @@ namespace
             0x53, 0xC4, 0x00, 0x06, 0x29, 0x01, 0x04, 0x49,
             0x00, 0x00
         };
+        constexpr uint8_t FANFARE_BYTES[] = {
+            0x78, 0x23, 0x00,
+            0x00,
+            0x05, 0xF7, 0x83,
+            0x00, 0x00,
+            0x2C, 0x03,
+            0x04, 0xFD, 0xFF,
+            0x00
+        };
         static_assert(sizeof(GATE_BYTES) == 5);
         static_assert(sizeof(ENDING) == EXIT_BYTES);
+        static_assert(FANFARE + 4 == AFTER_FANFARE);
+        static_assert(FANFARE + sizeof(FANFARE_BYTES) == EXIT);
         constexpr uint8_t SCRIPT_END[] = { 0xFF };
         expect_bytes(data, GATE, GATE_BYTES, sizeof(GATE_BYTES), "Bonaire's boss flag test");
+        expect_bytes(data, FANFARE, FANFARE_BYTES, sizeof(FANFARE_BYTES), "Bonaire's scene after the fanfare");
         expect_bytes(data, EXIT, ENDING, sizeof(ENDING), "the vanilla Bonaire house warp");
         expect_bytes(data, EXIT + EXIT_BYTES, SCRIPT_END, sizeof(SCRIPT_END), "the end of Bonaire's boss script");
 
@@ -802,15 +829,20 @@ namespace
         write_flag(gate, 0x30, BEATEN);
         put_rel(gate + 3, static_cast<int32_t>(EXIT) - static_cast<int32_t>(GATE));
 
+        uint8_t skip[3] = { 0x02, 0x00, 0x00 };
+        put_rel(skip + 1, static_cast<int32_t>(EXIT) - static_cast<int32_t>(AFTER_FANFARE));
+
         uint8_t leave[EXIT_BYTES];
         for(size_t index = 0; index < sizeof(leave); ++index)
             leave[index] = 0x01;
         write_flag(leave, 0x05, BEATEN);
         leave[3] = 0x11;
-        write_inoa_warp(leave + 4);
-        leave[12] = 0xFF;
+        leave[4] = 0x00;
+        write_inoa_warp(leave + 5);
+        leave[13] = 0xFF;
 
         data.set_bytes(GATE, gate, sizeof(gate));
+        data.set_bytes(AFTER_FANFARE, skip, sizeof(skip));
         data.set_bytes(EXIT, leave, sizeof(leave));
     }
 
@@ -1216,12 +1248,18 @@ namespace
 // With Dreamsanity on, 0x0661 is on from new game. Map 44 script B[2]
 // then ends on its first test, so the scene where Wendell calls for help
 // never plays, and the levers work on the first visit.
+//
+// 0x02A9 and 0x02AA do the same in Bonaire's Dream. Map 42 script B[1]
+// stays parked on its wait, and map 41 script B[2] goes straight to
+// spawning the enemies and the rolling ball on the bridge.
 void PatchDreams::alter_game_data(GameData& game_data)
 {
     if(!_enabled)
         return;
 
     game_data.add_starting_flag(FLAG_WENDELLS_DREAM_SLIMES_SCENE_SEEN);
+    game_data.add_starting_flag(FLAG_BONAIRES_DREAM_CAVE_SCENE_SEEN);
+    game_data.add_starting_flag(FLAG_BONAIRES_DREAM_BRIDGE_SCENE_SEEN);
 }
 
 void PatchDreams::alter_datas_file(BinaryFile& data, const GameData&, const RandomizerWorld&)

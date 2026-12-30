@@ -158,6 +158,21 @@ constexpr Flag FLAG_BONAIRES_DREAM_BOSS = Flag(0xD401, 3);
 constexpr Flag FLAG_GILES_DREAM_BOSS = Flag(0xD401, 4);
 constexpr Flag FLAG_NESTUS_DREAM_BOSS = Flag(0xD401, 5);
 
+// Event codes 0x02A9 and 0x02AA, two scenes in Bonaire's Dream. With
+// dreamsanity on, PatchDreams sets both at new game, so the first visit
+// takes the path a later visit already takes. Neither scene leaves
+// anything behind that needs a fixup.
+//
+// 0x02A9: map 42 script B[1] plays the scene where Sara leads Bonaire
+// through the cave, then sets this flag. B[1] waits for the flag to be
+// off, so it never starts once the flag is on. Both actors are gone by
+// the end of the scene.
+constexpr Flag FLAG_BONAIRES_DREAM_CAVE_SCENE_SEEN = Flag(0xD389, 1);
+// 0x02AA: map 41 script B[2] plays the scene on the bridge before the
+// boss door, sets this flag, and then spawns three enemies and the
+// rolling ball. Once the flag is on, B[2] jumps straight to that spawn.
+constexpr Flag FLAG_BONAIRES_DREAM_BRIDGE_SCENE_SEEN = Flag(0xD389, 2);
+
 // Speaker lines that had no permanent bit of their own. PatchApplyHintText
 // sets each one when that line has been dismissed. New game leaves them clear.
 // 0x0058 is the next spare code and is not used: Jess has no safe byte.
