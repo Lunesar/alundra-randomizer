@@ -75,7 +75,7 @@ void apply_randomizer_patches(BinaryFile& data, PsxExeFile& exe,
     patches.emplace_back(std::make_unique<PatchMagyscarPit>());
     patches.emplace_back(std::make_unique<PatchYesNoResume>());
     patches.emplace_back(std::make_unique<PatchA3BehindMermanWarp>());
-    patches.emplace_back(std::make_unique<PatchDreams>(options.dreamsanity()));
+    patches.emplace_back(std::make_unique<PatchDreams>(options.dreamsanity(), options.meia_puzzles_presolved()));
     patches.emplace_back(std::make_unique<PatchSetKingSnowDeathCount>(options.king_snow_death_count()));
     patches.emplace_back(std::make_unique<PatchRemoveItemsFanfare>());
     patches.emplace_back(std::make_unique<PatchFixItemNamesInTextboxes>());

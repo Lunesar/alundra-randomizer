@@ -75,6 +75,13 @@ private:
     /// FIXME(1.5.0): pack and unpack this with the other game-setting bools.
     bool _dreamsanity = false;
 
+    /// Meia's Dream starts with its six puzzles solved and their doors open.
+    /// Spy the Guy is still played. Ignored while dreamsanity is off.
+    /// The bit is packed after dreamsanity, so an older permalink that ends on
+    /// the dreamsanity bit still loads with this off.
+    /// FIXME(1.5.0): pack and unpack this with the other game-setting bools.
+    bool _meia_puzzles_presolved = false;
+
     // ------------- Randomization settings -------------
 
     /// The random number generator's seed, determining all of the randomization. Generating two seeds
@@ -140,6 +147,7 @@ public:
     void apply_gameplay_shoulder_equipment_override(const ArgumentDictionary& args);
     [[nodiscard]] bool shopsanity() const { return _shopsanity; }
     [[nodiscard]] bool dreamsanity() const { return _dreamsanity; }
+    [[nodiscard]] bool meia_puzzles_presolved() const { return _meia_puzzles_presolved; }
 
     [[nodiscard]] const std::map<uint16_t, uint8_t>& fixed_item_sources() const { return _fixed_item_sources; }
     [[nodiscard]] const std::vector<uint16_t>& item_sources_without_progression() const { return _item_sources_without_progression; }

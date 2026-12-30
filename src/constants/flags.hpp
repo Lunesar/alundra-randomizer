@@ -182,6 +182,28 @@ constexpr Flag FLAG_BONAIRES_DREAM_BRIDGE_SCENE_SEEN = Flag(0xD389, 2);
 // plays. No script edit is needed.
 constexpr Flag FLAG_OLENS_NIGHTMARE_ENGINE_STARTED = Flag(0xD353, 0);
 
+// Meia's Dream progress. With dreamsanity and meiaPuzzlesPresolved both
+// on, PatchDreams sets all twelve at new game. The Spy the Guy game is
+// then waiting on the hub. Its win flag, 0x020A, stays clear.
+//
+// Each puzzle platform sets one of these. Maps 441 and 442 then load
+// that room as solved, and the hub spawns the next Meia.
+constexpr Flag FLAG_MEIAS_DREAM_PUZZLE_1_SOLVED = Flag(0xD375, 3); // 0x020B
+constexpr Flag FLAG_MEIAS_DREAM_PUZZLE_2_SOLVED = Flag(0xD375, 4); // 0x020C
+constexpr Flag FLAG_MEIAS_DREAM_PUZZLE_3_SOLVED = Flag(0xD375, 5); // 0x020D
+constexpr Flag FLAG_MEIAS_DREAM_PUZZLE_4_SOLVED = Flag(0xD375, 6); // 0x020E
+constexpr Flag FLAG_MEIAS_DREAM_PUZZLE_5_SOLVED = Flag(0xD375, 7); // 0x020F
+constexpr Flag FLAG_MEIAS_DREAM_PUZZLE_6_SOLVED = Flag(0xD376, 0); // 0x0210
+// Map 440 scripts B[1]-B[6] keep one hub door each shut until its flag
+// is on. Meia sets it after the tag scene that opens that door. Door 1
+// leads to puzzle 1, door 2 to puzzle 2, and so on.
+constexpr Flag FLAG_MEIAS_DREAM_DOOR_1_OPEN = Flag(0xD372, 4);   // 0x01F4
+constexpr Flag FLAG_MEIAS_DREAM_DOOR_2_OPEN = Flag(0xD372, 5);   // 0x01F5
+constexpr Flag FLAG_MEIAS_DREAM_DOOR_3_OPEN = Flag(0xD372, 7);   // 0x01F7
+constexpr Flag FLAG_MEIAS_DREAM_DOOR_4_OPEN = Flag(0xD373, 1);   // 0x01F9
+constexpr Flag FLAG_MEIAS_DREAM_DOOR_5_OPEN = Flag(0xD373, 4);   // 0x01FC
+constexpr Flag FLAG_MEIAS_DREAM_DOOR_6_OPEN = Flag(0xD375, 1);   // 0x0209
+
 // Speaker lines that had no permanent bit of their own. PatchApplyHintText
 // sets each one when that line has been dismissed. New game leaves them clear.
 // 0x0058 is the next spare code and is not used: Jess has no safe byte.

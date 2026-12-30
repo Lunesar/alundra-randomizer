@@ -140,6 +140,7 @@ Json RandomizerOptions::to_json(const GameData& game_data, const RandomizerWorld
     json["gameSettings"]["gameplayShoulderEquipment"] = _gameplay_shoulder_equipment;
     json["gameSettings"]["shopsanity"] = _shopsanity;
     json["gameSettings"]["dreamsanity"] = _dreamsanity;
+    json["gameSettings"]["meiaPuzzlesPresolved"] = _meia_puzzles_presolved;
 
     // Randomizer settings
     json["randomizerSettings"]["allowSpoilerLog"] = _allow_spoiler_log;
@@ -219,6 +220,8 @@ void RandomizerOptions::apply_game_settings_json(const Json& json)
             _shopsanity = value;
         else if(key == "dreamsanity")
             _dreamsanity = value;
+        else if(key == "meiaPuzzlesPresolved")
+            _meia_puzzles_presolved = value;
         else
             throw RandomizerException("Unknown key '" + key + "' in preset game settings JSON");
     }
@@ -381,6 +384,7 @@ std::string RandomizerOptions::permalink() const
     bitpack.pack(_progressive_items);
     bitpack.pack(_gameplay_shoulder_equipment);
     // FIXME(1.5.0): pack _shopsanity and _dreamsanity here with the other game-setting bools.
+    // FIXME(1.5.0): pack _meia_puzzles_presolved here too, right after _dreamsanity.
 
     bitpack.pack(_king_snow_death_count);
     bitpack.pack(_crest_count);
@@ -398,6 +402,9 @@ std::string RandomizerOptions::permalink() const
     // still parses, and dreamsanity stays off.
     bitpack.pack(_shopsanity);
     bitpack.pack(_dreamsanity);
+    // FIXME(1.5.0): stop packing this as a trailing bit.
+    // meiaPuzzlesPresolved follows dreamsanity the same way.
+    bitpack.pack(_meia_puzzles_presolved);
 
     return "a" + base64_encode(bitpack.bytes()) + "/";
 }
@@ -426,6 +433,7 @@ void RandomizerOptions::parse_permalink(std::string permalink)
     _progressive_items = bitpack.unpack<bool>();
     _gameplay_shoulder_equipment = bitpack.unpack<bool>();
     // FIXME(1.5.0): unpack _shopsanity and _dreamsanity here with the other game-setting bools.
+    // FIXME(1.5.0): unpack _meia_puzzles_presolved here too, right after _dreamsanity.
 
     _king_snow_death_count = bitpack.unpack<uint8_t>();
     _crest_count = bitpack.unpack<uint8_t>();
@@ -447,4 +455,8 @@ void RandomizerOptions::parse_permalink(std::string permalink)
         _shopsanity = bitpack.unpack<bool>();
     if(bitpack.has_remaining_bits())
         _dreamsanity = bitpack.unpack<bool>();
+    // FIXME(1.5.0): unpack this unconditionally with the other bools too.
+    _meia_puzzles_presolved = false;
+    if(bitpack.has_remaining_bits())
+        _meia_puzzles_presolved = bitpack.unpack<bool>();
 }

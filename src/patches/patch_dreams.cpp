@@ -1341,6 +1341,10 @@ namespace
 // 0x00F8 does the same in Olen's Nightmare. Map 363 loads with the gate
 // open, the engine running, and Zane standing by the levers, so the
 // scene where he starts the engine never plays.
+//
+// meiaPuzzlesPresolved also starts Meia's Dream with the six puzzles
+// solved and the six hub doors open. 0x020A stays clear, so Spy the Guy
+// still has to be won before the exit opens.
 void PatchDreams::alter_game_data(GameData& game_data)
 {
     if(!_enabled)
@@ -1350,6 +1354,24 @@ void PatchDreams::alter_game_data(GameData& game_data)
     game_data.add_starting_flag(FLAG_BONAIRES_DREAM_CAVE_SCENE_SEEN);
     game_data.add_starting_flag(FLAG_BONAIRES_DREAM_BRIDGE_SCENE_SEEN);
     game_data.add_starting_flag(FLAG_OLENS_NIGHTMARE_ENGINE_STARTED);
+
+    if(!_meia_puzzles_presolved)
+        return;
+
+    for(const Flag& flag : {
+        FLAG_MEIAS_DREAM_PUZZLE_1_SOLVED,
+        FLAG_MEIAS_DREAM_PUZZLE_2_SOLVED,
+        FLAG_MEIAS_DREAM_PUZZLE_3_SOLVED,
+        FLAG_MEIAS_DREAM_PUZZLE_4_SOLVED,
+        FLAG_MEIAS_DREAM_PUZZLE_5_SOLVED,
+        FLAG_MEIAS_DREAM_PUZZLE_6_SOLVED,
+        FLAG_MEIAS_DREAM_DOOR_1_OPEN,
+        FLAG_MEIAS_DREAM_DOOR_2_OPEN,
+        FLAG_MEIAS_DREAM_DOOR_3_OPEN,
+        FLAG_MEIAS_DREAM_DOOR_4_OPEN,
+        FLAG_MEIAS_DREAM_DOOR_5_OPEN,
+        FLAG_MEIAS_DREAM_DOOR_6_OPEN })
+        game_data.add_starting_flag(flag);
 }
 
 void PatchDreams::alter_datas_file(BinaryFile& data, const GameData&, const RandomizerWorld&)

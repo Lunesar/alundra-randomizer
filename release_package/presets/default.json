@@ -41,7 +41,11 @@
 
         // One-time unique purchases in front of restocking shelves at Naomi's
         // and Lurvy's. Off leaves those shelves restocking from the first visit.
-        "shopsanity": false
+        "shopsanity": false,
+
+        // If true, Meia's Dream starts with its six puzzles already solved and their doors open.
+        // Spy the Guy still has to be won to leave. Only has an effect when "dreamsanity" is true.
+        "meiaPuzzlesPresolved": false
     },
 
     "randomizerSettings": {

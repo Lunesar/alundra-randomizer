@@ -174,15 +174,20 @@ namespace dream_signs
  * Elene's clear is the talk after the four eyes. None of the exits
  * set a flag the town reads, and none warp to the vanilla house.
  * With the option off, the maps stay as they were.
+ *
+ * With meiaPuzzlesPresolved also on, Meia's six puzzles start solved and
+ * their doors start open. Spy the Guy is still played.
  */
 class PatchDreams : public GamePatch
 {
 public:
-    explicit PatchDreams(bool enabled) : _enabled(enabled) {}
+    explicit PatchDreams(bool enabled, bool meia_puzzles_presolved = false)
+        : _enabled(enabled), _meia_puzzles_presolved(meia_puzzles_presolved) {}
 
     void alter_game_data(GameData& game_data) override;
     void alter_datas_file(BinaryFile& data, const GameData& game_data, const RandomizerWorld& world) override;
 
 private:
     bool _enabled;
+    bool _meia_puzzles_presolved;
 };

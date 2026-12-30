@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.21)
 
-project(alundra-randomizer VERSION 1.4.8 LANGUAGES CXX)
+project(alundra-randomizer VERSION 1.4.9 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -193,6 +193,7 @@ target_compile_definitions(placement_remote_test PRIVATE
         "PLACEMENT_MULTIWORLD_FORMAT_FIXTURE=\"${CMAKE_SOURCE_DIR}/tests/fixtures/placement_multiworld_format.json\"")
 
 foreach(test IN ITEMS
+        meia_puzzles_presolved_option_test
         progressive_logic_test
         shop_throw_test
         shop_capacity_test
