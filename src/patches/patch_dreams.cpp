@@ -105,6 +105,7 @@ namespace
     constexpr int INOA_SPRITES = 9;
     constexpr int WENDELL_STRING = 5;
     constexpr int KLINE_STRING = 6;
+    constexpr int KLINE_NEED_STRING = dream_signs::KLINE_NEED_STRING;
     constexpr int BONAIRE_STRING = dream_signs::BONAIRE_STRING;
     constexpr int BONAIRE_NEED_STRING = dream_signs::BONAIRE_NEED_STRING;
     constexpr int MEIA_STRING = dream_signs::MEIA_STRING;
@@ -140,17 +141,17 @@ namespace
     static_assert(INOA_SHEET == 0x36B39C0);
     static_assert(F_SHIFT == 16);
     static_assert(ENTITY_SHIFT == 140);
-    static_assert(INOA_SCRIPT_BYTES == 256);
+    static_assert(INOA_SCRIPT_BYTES == 284);
     static_assert(MID_SHIFT == 156);
-    static_assert(TAIL_SHIFT == 412);
+    static_assert(TAIL_SHIFT == 440);
     static_assert(INOA_SCRIPT == 0x36B3A5C);
     static_assert(WENDELL_OFFSET == 0x61E0);
     static_assert(KLINE_OFFSET == 0x61FA);
-    static_assert(BONAIRE_OFFSET == 0x6214);
-    static_assert(MEIA_OFFSET == 0x6238);
-    static_assert(GILES_OFFSET == 0x625C);
-    static_assert(ELENE_OFFSET == 0x628C);
-    static_assert(NESTUS_OFFSET == 0x62BC);
+    static_assert(BONAIRE_OFFSET == 0x6230);
+    static_assert(MEIA_OFFSET == 0x6254);
+    static_assert(GILES_OFFSET == 0x6278);
+    static_assert(ELENE_OFFSET == 0x62A8);
+    static_assert(NESTUS_OFFSET == 0x62D8);
     static_assert(NESTUS_OFFSET < 0x8000);
     static_assert((INOA_SHEET_OFF + TAIL_SHIFT) % 4 == 0);
     static_assert((INOA_SCROLL_OFF + TAIL_SHIFT) % 4 == 0);
@@ -372,7 +373,7 @@ namespace
         expect_tile_free(data, INOA_SI + 0x8D4, 6, 66);
 
         RoomStrings strings(MAP_INOA_RANDOMIZER, data);
-        if(strings.string(WENDELL_STRING) != "" || strings.string(KLINE_STRING) != ""
+        if(strings.string(WENDELL_STRING) != "" || strings.string(KLINE_STRING) != "" || strings.string(KLINE_NEED_STRING) != ""
            || strings.string(BONAIRE_STRING) != "" || strings.string(BONAIRE_NEED_STRING) != ""
            || strings.string(MEIA_STRING) != "" || strings.string(MEIA_NEED_STRING) != ""
            || strings.string(GILES_STRING) != "" || strings.string(GILES_NEED_STRING) != ""
@@ -444,6 +445,7 @@ namespace
         RoomStrings strings(MAP_INOA_RANDOMIZER, data);
         strings.string(WENDELL_STRING) = dream_signs::WENDELL_TEXT;
         strings.string(KLINE_STRING) = dream_signs::KLINE_TEXT;
+        strings.string(KLINE_NEED_STRING) = dream_signs::KLINE_NEED_TEXT;
         strings.string(BONAIRE_STRING) = dream_signs::BONAIRE_TEXT;
         strings.string(BONAIRE_NEED_STRING) = dream_signs::BONAIRE_NEED_TEXT;
         strings.string(MEIA_STRING) = dream_signs::MEIA_TEXT;

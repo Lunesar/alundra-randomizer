@@ -22,7 +22,16 @@ namespace dream_signs
 
     // Map strings 5, 6, and 41. Bit 7 selects the map string table.
     constexpr auto WENDELL_SCRIPT = yes_no_script::make(0x85, MAP_44, 6, 58, 4, DREAM_TRANSITION, DREAM_SOUND);
-    constexpr auto KLINE_SCRIPT = yes_no_script::make(0x86, MAP_123, 10, 54, 3, DREAM_TRANSITION, DREAM_SOUND);
+    // Map string 17 is the refusal. The landing is the vanilla dream
+    // ChangeMap: map 123 at (10, 54), z 3. Any one of Bombs, the Hunter's
+    // Bow, the Fire Wand, and the Ice Wand opens it. A later bow tier
+    // leaves the base tier in the bag, so the base id is the check. The
+    // wands are not progressive.
+    constexpr int KLINE_NEED_STRING = 17;
+    constexpr auto KLINE_SCRIPT = yes_no_script::make_gated_any<ITEM_BOMB, ITEM_HUNTERS_BOW, ITEM_FIRE_WAND, ITEM_ICE_WAND>(
+        0x86,
+        static_cast<uint8_t>(0x80 | KLINE_NEED_STRING),
+        MAP_123, 10, 54, 3, DREAM_TRANSITION, DREAM_SOUND);
     constexpr auto OLEN_SCRIPT = yes_no_script::make(0xA9, MAP_362, 10, 16, 2, DREAM_TRANSITION, DREAM_SOUND);
 
     // Map strings 7 and 8. The landing is the vanilla dream ChangeMap:
@@ -36,17 +45,33 @@ namespace dream_signs
 
     constexpr const char* WENDELL_TEXT = R"(\B\HReleaser, do you wish to enter\N\HWendell's Dream?\999\Y)";
     constexpr const char* KLINE_TEXT = R"(\B\HReleaser, do you wish to enter\N\HKline's Nightmare?\999\Y)";
+    constexpr const char* KLINE_NEED_TEXT =
+        R"(\B\HReleaser, you are not yet ready,\N\Hthis challenge requires Bombs\N\Hor a ranged weapon.)";
     constexpr const char* OLEN_TEXT = R"(\B\HReleaser, do you wish to enter\N\HOlen's Nightmare?\999\Y)";
     constexpr const char* BONAIRE_TEXT = R"(\B\HReleaser, do you wish to enter\N\HBonaire's Dream?\999\Y)";
     constexpr const char* BONAIRE_NEED_TEXT = R"(\B\HReleaser, you are not yet ready,\N\Hthis challenge requires Bombs)";
 
     static_assert(WENDELL_SCRIPT.size() == SCRIPT_BYTES);
-    static_assert(KLINE_SCRIPT.size() == SCRIPT_BYTES);
+    static_assert(KLINE_SCRIPT.size() == 54);
+    static_assert(KLINE_SCRIPT[0] == 0x83 && KLINE_SCRIPT[1] == ITEM_BOMB && KLINE_SCRIPT[2] == 0x01);
+    static_assert(KLINE_SCRIPT[3] == 0x03 && KLINE_SCRIPT[4] == 0x19 && KLINE_SCRIPT[5] == 0x00);
+    static_assert(KLINE_SCRIPT[6] == 0x83 && KLINE_SCRIPT[7] == ITEM_HUNTERS_BOW && KLINE_SCRIPT[8] == 0x01);
+    static_assert(KLINE_SCRIPT[9] == 0x03 && KLINE_SCRIPT[10] == 0x13 && KLINE_SCRIPT[11] == 0x00);
+    static_assert(KLINE_SCRIPT[12] == 0x83 && KLINE_SCRIPT[13] == ITEM_FIRE_WAND && KLINE_SCRIPT[14] == 0x01);
+    static_assert(KLINE_SCRIPT[15] == 0x03 && KLINE_SCRIPT[16] == 0x0D && KLINE_SCRIPT[17] == 0x00);
+    static_assert(KLINE_SCRIPT[18] == 0x83 && KLINE_SCRIPT[19] == ITEM_ICE_WAND && KLINE_SCRIPT[20] == 0x01);
+    static_assert(KLINE_SCRIPT[21] == 0x03 && KLINE_SCRIPT[22] == 0x07 && KLINE_SCRIPT[23] == 0x00);
+    static_assert(KLINE_SCRIPT[24] == 0x0D && KLINE_SCRIPT[25] == (0x80 | KLINE_NEED_STRING));
+    static_assert(KLINE_SCRIPT[26] == 0x00 && KLINE_SCRIPT[27] == 0xFF);
+    static_assert(KLINE_SCRIPT[28] == 0x0D && KLINE_SCRIPT[29] == 0x86 && KLINE_SCRIPT[30] == 0x01);
+    static_assert(KLINE_SCRIPT[28 + 18] == 123 && KLINE_SCRIPT[28 + 19] == 0x00);
+    static_assert(KLINE_SCRIPT[28 + 20] == 10 && KLINE_SCRIPT[28 + 21] == 54 && KLINE_SCRIPT[28 + 22] == 3);
+    static_assert(KLINE_SCRIPT[28 + 23] == DREAM_TRANSITION && KLINE_SCRIPT[28 + 24] == DREAM_SOUND);
+    static_assert(KLINE_SCRIPT[53] == 0xFF);
     static_assert(OLEN_SCRIPT.size() == SCRIPT_BYTES);
     static_assert(WENDELL_SCRIPT[14] == 0x04 && WENDELL_SCRIPT[15] == 0x0B);
-    static_assert(KLINE_SCRIPT[17] == 0x53 && KLINE_SCRIPT[25] == 0xFF);
     static_assert(OLEN_SCRIPT[23] == DREAM_TRANSITION && OLEN_SCRIPT[24] == DREAM_SOUND);
-    static_assert(WENDELL_SCRIPT[23] == DREAM_TRANSITION && KLINE_SCRIPT[23] == DREAM_TRANSITION);
+    static_assert(WENDELL_SCRIPT[23] == DREAM_TRANSITION);
     static_assert(BONAIRE_SCRIPT.size() == 36);
     static_assert(BONAIRE_SCRIPT[0] == 0x83 && BONAIRE_SCRIPT[1] == ITEM_BOMB && BONAIRE_SCRIPT[2] == 0x01);
     static_assert(BONAIRE_SCRIPT[3] == 0x04 && BONAIRE_SCRIPT[4] == 0x1D && BONAIRE_SCRIPT[5] == 0x00);
@@ -165,7 +190,8 @@ namespace dream_signs
  * requires Bombs, the Iron Flail, and the Hunter's Bow. Elene also
  * requires the Iron Flail, the Merman Boots, and the Sand Cape. Nestus
  * also requires the Fire Wand. Yes uses the vanilla dream-entry warp.
- * No closes the box.
+ * No closes the box. Kline also requires any one of Bombs, the Hunter's
+ * Bow, the Fire Wand, and the Ice Wand.
  * Olen's nightmare warps back to the path by his sign when the timer
  * ends. The other seven dreams warp to Inoa, on the tile the A3 sign
  * uses, once the dream is cleared. Kline, Bonaire, Giles, and Nestus

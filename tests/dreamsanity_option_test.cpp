@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cstdint>
 #include <iostream>
 #include <stdexcept>
@@ -5,6 +6,10 @@
 #include <vector>
 
 #include "../src/constants/flags.hpp"
+#include "../src/patches/yes_no_warp_script.hpp"
+#include "../src/patches/patch_dreams.hpp"
+#include "../src/model/world_path.hpp"
+#include "../src/constants/item_codes.hpp"
 #include "../src/game/game_data.hpp"
 #include "../src/model/item_source.hpp"
 #include "../src/model/randomizer_world.hpp"
@@ -233,6 +238,55 @@ void test_patch_writes_olens_collected_flag(const GameData& game_data, const Ran
     expect(rejected, "A second pass accepted an already patched Olen flag");
 }
 
+void test_klines_dream_needs_any_one_ranged_weapon(const RandomizerWorld& world)
+{
+    // Playtesting: Kline's boss needs a ranged weapon. Bombs are the vanilla
+    // choice, and the bow, the Fire Wand, and the Ice Wand also work.
+    const WorldNode* inoa = world.node("inoa");
+    const WorldNode* kline = world.node("klines_nightmare");
+    std::vector<std::string> into;
+    int back = 0;
+    for(WorldPath* path : world.paths())
+    {
+        if(path->origin() == inoa && path->destination() == kline)
+        {
+            expect(!path->is_two_way(), "A path into Kline's Nightmare is two-way");
+            expect(path->required_items().size() == 1, "A path into Kline's Nightmare does not require exactly one item");
+            into.push_back(path->required_items().front()->name());
+        }
+        if(path->origin() == kline && path->destination() == inoa)
+        {
+            ++back;
+            expect(path->required_items().empty(), "Leaving Kline's Nightmare requires an item");
+        }
+    }
+    std::sort(into.begin(), into.end());
+    expect(into == std::vector<std::string>{ "Bomb", "Fire Wand", "Hunter's Bow", "Ice Wand" },
+           "Kline's Nightmare is not entered by exactly Bombs, the Hunter's Bow, the Fire Wand, or the Ice Wand");
+    expect(back == 1, "Kline's Nightmare does not have exactly one way back to Inoa");
+
+    // The sign in front of Kline's house checks the same four items, and any
+    // one of them jumps to the Yes/No warp at byte 28.
+    constexpr auto& script = dream_signs::KLINE_SCRIPT;
+    const uint8_t expected_items[] = { ITEM_BOMB, ITEM_HUNTERS_BOW, ITEM_FIRE_WAND, ITEM_ICE_WAND };
+    for(size_t index = 0; index < 4; ++index)
+    {
+        const size_t at = index * 6;
+        expect(script[at] == 0x83 && script[at + 1] == expected_items[index] && script[at + 2] == 0x01,
+               "Kline's sign does not check the expected item");
+        const int32_t displacement = static_cast<int16_t>(script[at + 4] | (script[at + 5] << 8));
+        expect(script[at + 3] == 0x03 && static_cast<int32_t>(at + 3) + displacement == 28,
+               "A Kline sign item check does not jump to the Yes/No warp when the item is owned");
+    }
+    expect(script[24] == 0x0D && script[25] == (0x80 | dream_signs::KLINE_NEED_STRING)
+           && script[26] == 0x00 && script[27] == 0xFF,
+           "Kline's sign does not refuse between the checks and the warp");
+    expect(script[28] == 0x0D && script[29] == 0x86 && script[53] == 0xFF,
+           "Kline's Yes/No warp is not at byte 28");
+    // The Yes/No resume hook only looks 64 bytes past the script base.
+    expect(28 + 11 < 64, "Kline's Yes/No is outside the resume hook's window");
+}
+
 }
 
 int main()
@@ -245,6 +299,7 @@ int main()
         test_world_filters_dream_chests(game_data);
         test_source_indices_survive_dropped_option_sources(game_data);
         test_patch_writes_olens_collected_flag(game_data, world);
+        test_klines_dream_needs_any_one_ranged_weapon(world);
         std::cout << "Dreamsanity option tests passed." << std::endl;
         return 0;
     }

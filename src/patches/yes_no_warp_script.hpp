@@ -82,6 +82,62 @@ namespace yes_no_script
         return script;
     }
 
+    // IfHasItem (0x83 item 0x01) then IfTrueGoto (0x03), once per item, so
+    // any one of the items reaches the 26-byte Yes/No warp. When no check
+    // jumps, the script falls into one ctrl-0 refusal, which sits between
+    // the checks and the warp, and ends there. The warp's stalled PC has to
+    // stay inside 64 bytes of this script's base.
+    template<uint8_t... Items>
+    constexpr auto make_gated_any(
+        uint8_t yes_text, uint8_t no_text, uint16_t map, uint8_t x, uint8_t y, uint8_t z,
+        uint8_t transition, uint8_t sound)
+    {
+        static_assert(sizeof...(Items) > 0);
+        constexpr uint32_t count = sizeof...(Items);
+        constexpr uint32_t refusal = count * 6;
+        constexpr uint32_t gate = refusal + 4;
+        static_assert(gate + 11 < 64);
+        constexpr uint32_t total = gate + BYTES;
+        std::array<uint8_t, total> script{};
+        constexpr uint8_t items[] = { Items... };
+        for(uint32_t index = 0; index < count; ++index)
+        {
+            const uint32_t at = index * 6;
+            const int32_t displacement = static_cast<int32_t>(gate) - static_cast<int32_t>(at + 3);
+            script[at] = 0x83;
+            script[at + 1] = items[index];
+            script[at + 2] = 0x01;
+            script[at + 3] = 0x03;
+            script[at + 4] = static_cast<uint8_t>(displacement & 0xFF);
+            script[at + 5] = static_cast<uint8_t>(static_cast<uint32_t>(displacement) >> 8);
+        }
+        script[refusal] = 0x0D;
+        script[refusal + 1] = no_text;
+        script[refusal + 2] = 0x00;
+        script[refusal + 3] = 0xFF;
+        const auto yes = make(yes_text, map, x, y, z, transition, sound);
+        for(uint32_t index = 0; index < BYTES; ++index)
+            script[gate + index] = yes[index];
+        return script;
+    }
+
+    // Any one of the items reaches the Yes/No warp. With none of them, the
+    // last check falls through to the refusal.
+    constexpr auto ANY_ITEM_EXAMPLE = make_gated_any<0x01, 0x02, 0x03, 0x04>(0x80, 0x81, 0, 0, 0, 0, 0, 0);
+    static_assert(ANY_ITEM_EXAMPLE.size() == 54);
+    static_assert(ANY_ITEM_EXAMPLE[0] == 0x83 && ANY_ITEM_EXAMPLE[1] == 0x01 && ANY_ITEM_EXAMPLE[2] == 0x01);
+    static_assert(ANY_ITEM_EXAMPLE[3] == 0x03 && ANY_ITEM_EXAMPLE[4] == 0x19 && ANY_ITEM_EXAMPLE[5] == 0x00);
+    static_assert(ANY_ITEM_EXAMPLE[6] == 0x83 && ANY_ITEM_EXAMPLE[7] == 0x02);
+    static_assert(ANY_ITEM_EXAMPLE[9] == 0x03 && ANY_ITEM_EXAMPLE[10] == 0x13 && ANY_ITEM_EXAMPLE[11] == 0x00);
+    static_assert(ANY_ITEM_EXAMPLE[12] == 0x83 && ANY_ITEM_EXAMPLE[13] == 0x03);
+    static_assert(ANY_ITEM_EXAMPLE[15] == 0x03 && ANY_ITEM_EXAMPLE[16] == 0x0D && ANY_ITEM_EXAMPLE[17] == 0x00);
+    static_assert(ANY_ITEM_EXAMPLE[18] == 0x83 && ANY_ITEM_EXAMPLE[19] == 0x04);
+    static_assert(ANY_ITEM_EXAMPLE[21] == 0x03 && ANY_ITEM_EXAMPLE[22] == 0x07 && ANY_ITEM_EXAMPLE[23] == 0x00);
+    static_assert(ANY_ITEM_EXAMPLE[24] == 0x0D && ANY_ITEM_EXAMPLE[25] == 0x81);
+    static_assert(ANY_ITEM_EXAMPLE[26] == 0x00 && ANY_ITEM_EXAMPLE[27] == 0xFF);
+    static_assert(ANY_ITEM_EXAMPLE[28] == 0x0D && ANY_ITEM_EXAMPLE[29] == 0x80);
+    static_assert(ANY_ITEM_EXAMPLE[28 + 17] == 0x53 && ANY_ITEM_EXAMPLE[53] == 0xFF);
+
     // Several requirements share one refusal. Each failed check jumps to
     // that refusal, and the 26-byte Yes/No warp still follows the checks.
     constexpr auto THREE_ITEM_EXAMPLE = make_gated<0x01, 0x02, 0x03>(0x80, 0x81, 0, 0, 0, 0, 0, 0);
