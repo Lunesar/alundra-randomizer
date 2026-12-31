@@ -15,7 +15,6 @@
 #include "../src/model/randomizer_world.hpp"
 #include "../src/patches/patch_dreams.hpp"
 #include "../src/randomizer_options.hpp"
-#include "../src/tools/base64.hpp"
 #include "../src/tools/json.hpp"
 #include "../src/world_shuffler.hpp"
 
@@ -60,27 +59,6 @@ Json default_preset()
     return Json::parse(buffer.str(), nullptr, true, true);
 }
 
-std::vector<uint8_t> decode(const std::string& permalink)
-{
-    return base64_decode(permalink.substr(1, permalink.size() - 2));
-}
-
-bool bit_at(const std::vector<uint8_t>& bytes, size_t index)
-{
-    return ((bytes[index / 8] >> (7 - index % 8)) & 1) != 0;
-}
-
-void clear_bit(std::vector<uint8_t>& bytes, size_t index)
-{
-    bytes[index / 8] &= static_cast<uint8_t>(~(1 << (7 - index % 8)));
-}
-
-RandomizerOptions parse(const std::vector<uint8_t>& bytes, const GameData& game_data, const RandomizerWorld& world)
-{
-    const Json json = { { "permalink", "a" + base64_encode(bytes) + "/" } };
-    return RandomizerOptions(json, game_data, world);
-}
-
 void test_option_defaults_off_and_roundtrips(const GameData& game_data, const RandomizerWorld& world)
 {
     Json omitted = options_json(true, false);
@@ -113,46 +91,6 @@ void test_option_defaults_off_and_roundtrips(const GameData& game_data, const Ra
             expect(parsed.permalink() == options.permalink(), "Permalink did not round-trip" + label);
         }
     }
-}
-
-// The bit follows dreamsanity. A permalink written before it existed ends
-// on the dreamsanity bit and loads with the option off. Changing the
-// starting gold moves that end across every position in a byte.
-void test_trailing_permalink_bit(const GameData& game_data, const RandomizerWorld& world)
-{
-    std::set<size_t> positions;
-    for(uint32_t gold = 0; gold <= 9999; gold = gold * 2 + 1)
-    {
-        Json on_json = options_json(true, true);
-        Json off_json = options_json(true, false);
-        on_json["gameSettings"]["startingGold"] = gold;
-        off_json["gameSettings"]["startingGold"] = gold;
-        const std::vector<uint8_t> on = decode(RandomizerOptions(on_json, game_data, world).permalink());
-        const std::vector<uint8_t> off = decode(RandomizerOptions(off_json, game_data, world).permalink());
-        expect(on.size() == off.size(), "skipMeiaPuzzles changed the permalink length");
-
-        size_t at = on.size() * 8;
-        for(size_t index = 0; index < on.size() * 8; ++index)
-        {
-            if(bit_at(on, index) == bit_at(off, index))
-                continue;
-            expect(at == on.size() * 8 && bit_at(on, index), "skipMeiaPuzzles is not a single bit");
-            at = index;
-        }
-        expect(at < on.size() * 8 && at + 8 >= on.size() * 8, "skipMeiaPuzzles is not a trailing bit");
-        expect(bit_at(on, at - 1), "skipMeiaPuzzles does not follow dreamsanity");
-        positions.insert(at % 8);
-
-        std::vector<uint8_t> older = on;
-        clear_bit(older, at);
-        if(at % 8 == 0)
-            older.pop_back();
-        const RandomizerOptions parsed = parse(older, game_data, world);
-        expect(parsed.dreamsanity(), "An older permalink lost dreamsanity");
-        expect(!parsed.skip_meia_puzzles(), "An older permalink turned skipMeiaPuzzles on");
-        expect(parsed.starting_gold() == gold, "An older permalink changed the starting gold");
-    }
-    expect(positions.contains(0) && positions.size() > 1, "The byte-boundary case was not covered");
 }
 
 std::set<uint16_t> starting_codes(const GameData& game_data)
@@ -248,7 +186,6 @@ int main()
         GameData game_data;
         RandomizerWorld world(game_data);
         test_option_defaults_off_and_roundtrips(game_data, world);
-        test_trailing_permalink_bit(game_data, world);
         test_starting_flags();
         test_placement_is_unchanged(game_data);
     }

@@ -10,38 +10,34 @@
 class BitstreamReader {
 private:
     const uint8_t* _data;
-    const uint8_t* _end = nullptr;
+    const uint8_t* _end;
     int8_t _bit_position = 7;
     size_t _size = 0;
 
-public:
-    explicit BitstreamReader(const std::vector<uint8_t>& data)
-        : _data(data.data()), _end(data.data() + data.size())
-    {}
+    [[noreturn]] static void throw_truncated()
+    {
+        throw RandomizerException("This permalink is truncated, please make sure you copied the full permalink string.");
+    }
 
-    explicit BitstreamReader(const uint8_t* data) : _data(data)
+public:
+    // The reader borrows the vector's bytes; the vector must outlive the reader.
+    explicit BitstreamReader(const std::vector<uint8_t>& data)
+        : _data(data.empty() ? nullptr : data.data()),
+          _end(data.empty() ? nullptr : data.data() + data.size())
     {}
 
     [[nodiscard]] size_t size() const { return _size; }
 
-    /// True when another packed field can be read without walking off the buffer.
-    /// Unused bits in the last byte count, so a 1.4.0 permalink that ended
-    /// mid-byte still reports leftover bits (those padding bits are zero).
-    /// FIXME(1.5.0): remove if the trailing shopsanity permalink bit is gone.
-    [[nodiscard]] bool has_remaining_bits() const
-    {
-        if(_end == nullptr)
-            return true;
-        if(_bit_position >= 0)
-            return _data < _end;
-        return (_data + 1) < _end;
-    }
-
     bool next_bit()
     {
+        if(_data == _end)
+            throw_truncated();
+
         if(_bit_position < 0)
         {
             // First byte was fully read already, reset bit position and go onto next byte
+            if(_data + 1 == _end)
+                throw_truncated();
             _bit_position = 7;
             _data++;
             _size++;
@@ -72,6 +68,9 @@ public:
     {
         if(_bit_position != 7)
         {
+            // Landing exactly on _end is fine; the next read will report the truncation.
+            if(_data == _end)
+                throw_truncated();
             _bit_position = 7;
             _data++;
             _size++;

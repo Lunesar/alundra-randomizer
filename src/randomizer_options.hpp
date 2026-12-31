@@ -59,27 +59,21 @@ private:
     uint8_t _casino_win_count_for_last_reward = 4;
 
     /// During gameplay, L1/R1 cycle the equipped item and L2/R2 cycle the equipped weapon.
-    /// A 1.4.0 permalink stores this bit. --gameplay-shoulder-equipment=on|off
-    /// still overrides it at patch time.
+    /// --gameplay-shoulder-equipment=on|off still overrides it at patch time.
     bool _gameplay_shoulder_equipment = true;
 
     /// One-time unique purchases in front of restocking shelves at Naomi's and Lurvy's.
-    /// Off leaves those shelves restocking from the first visit. A 1.4.1 permalink
-    /// stores this bit after the 1.4.0 fields. A 1.4.0 permalink has no such bit.
-    /// FIXME(1.5.0): pack and unpack this with the other game-setting bools.
+    /// Off leaves those shelves restocking from the first visit.
+    /// Packed right after gameplay shoulder equipment.
     bool _shopsanity = false;
 
     /// Dream and nightmare chests. Off leaves them out of the item pool.
-    /// The bit is packed after shopsanity, so an older permalink that ends on
-    /// the shopsanity bit still loads with this off.
-    /// FIXME(1.5.0): pack and unpack this with the other game-setting bools.
+    /// Packed right after shopsanity.
     bool _dreamsanity = false;
 
     /// Meia's Dream starts with its six puzzles solved and their doors open.
     /// Spy the Guy is still played. Ignored while dreamsanity is off.
-    /// The bit is packed after dreamsanity, so an older permalink that ends on
-    /// the dreamsanity bit still loads with this off.
-    /// FIXME(1.5.0): pack and unpack this with the other game-setting bools.
+    /// Packed right after dreamsanity.
     bool _skip_meia_puzzles = false;
 
     // ------------- Randomization settings -------------

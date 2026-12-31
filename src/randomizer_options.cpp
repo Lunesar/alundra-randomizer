@@ -383,8 +383,9 @@ std::string RandomizerOptions::permalink() const
     bitpack.pack(_split_boots_effects);
     bitpack.pack(_progressive_items);
     bitpack.pack(_gameplay_shoulder_equipment);
-    // FIXME(1.5.0): pack _shopsanity and _dreamsanity here with the other game-setting bools.
-    // FIXME(1.5.0): pack _skip_meia_puzzles here too, right after _dreamsanity.
+    bitpack.pack(_shopsanity);
+    bitpack.pack(_dreamsanity);
+    bitpack.pack(_skip_meia_puzzles);
 
     bitpack.pack(_king_snow_death_count);
     bitpack.pack(_crest_count);
@@ -397,14 +398,6 @@ std::string RandomizerOptions::permalink() const
     bitpack.pack_map(_fixed_item_sources);
     bitpack.pack_vector(_item_sources_without_progression);
     bitpack.pack_vector(_starting_inventory);
-    // FIXME(1.5.0): stop packing these as trailing bits.
-    // dreamsanity follows shopsanity so a permalink that only has the shop bit
-    // still parses, and dreamsanity stays off.
-    bitpack.pack(_shopsanity);
-    bitpack.pack(_dreamsanity);
-    // FIXME(1.5.0): stop packing this as a trailing bit.
-    // skipMeiaPuzzles follows dreamsanity the same way.
-    bitpack.pack(_skip_meia_puzzles);
 
     return "a" + base64_encode(bitpack.bytes()) + "/";
 }
@@ -416,6 +409,8 @@ void RandomizerOptions::parse_permalink(std::string permalink)
         throw RandomizerException("This permalink is malformed, please make sure you copied the full permalink string.");
 
     std::vector<uint8_t> bytes = base64_decode(permalink.substr(1, permalink.size() - 2));
+    if(bytes.empty())
+        throw RandomizerException("This permalink is truncated, please make sure you copied the full permalink string.");
     BitstreamReader bitpack(bytes);
 
     uint8_t version = bitpack.unpack<uint8_t>();
@@ -432,8 +427,9 @@ void RandomizerOptions::parse_permalink(std::string permalink)
     _split_boots_effects = bitpack.unpack<bool>();
     _progressive_items = bitpack.unpack<bool>();
     _gameplay_shoulder_equipment = bitpack.unpack<bool>();
-    // FIXME(1.5.0): unpack _shopsanity and _dreamsanity here with the other game-setting bools.
-    // FIXME(1.5.0): unpack _skip_meia_puzzles here too, right after _dreamsanity.
+    _shopsanity = bitpack.unpack<bool>();
+    _dreamsanity = bitpack.unpack<bool>();
+    _skip_meia_puzzles = bitpack.unpack<bool>();
 
     _king_snow_death_count = bitpack.unpack<uint8_t>();
     _crest_count = bitpack.unpack<uint8_t>();
@@ -446,17 +442,4 @@ void RandomizerOptions::parse_permalink(std::string permalink)
     _fixed_item_sources = bitpack.unpack_map<uint16_t, uint8_t>();
     _item_sources_without_progression = bitpack.unpack_vector<uint16_t>();
     _starting_inventory = bitpack.unpack_vector<uint8_t>();
-    // FIXME(1.5.0): unpack both unconditionally with the other bools and
-    // delete this leftover-bit path. Padding bits in a 1.4.0 permalink are
-    // zero, so a missing bit stays off.
-    _shopsanity = false;
-    _dreamsanity = false;
-    if(bitpack.has_remaining_bits())
-        _shopsanity = bitpack.unpack<bool>();
-    if(bitpack.has_remaining_bits())
-        _dreamsanity = bitpack.unpack<bool>();
-    // FIXME(1.5.0): unpack this unconditionally with the other bools too.
-    _skip_meia_puzzles = false;
-    if(bitpack.has_remaining_bits())
-        _skip_meia_puzzles = bitpack.unpack<bool>();
 }

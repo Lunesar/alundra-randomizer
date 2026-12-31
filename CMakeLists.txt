@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.21)
 
-project(alundra-randomizer VERSION 1.4.9 LANGUAGES CXX)
+project(alundra-randomizer VERSION 1.5.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -200,6 +200,7 @@ foreach(test IN ITEMS
         shoulder_equipment_option_test
         shopsanity_option_test
         dreamsanity_option_test
+        permalink_test
         process_test
         softlock_entrance_test
         dreams_test
