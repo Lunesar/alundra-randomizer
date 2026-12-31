@@ -43,6 +43,9 @@
         // and Lurvy's. Off leaves those shelves restocking from the first visit.
         "shopsanity": false,
 
+        // Grants access to all 8 dream dungeons and randomizes their chests
+        "dreamsanity": false,
+
         // If true, Meia's Dream starts with its six puzzles already solved and their doors open.
         // Spy the Guy still has to be won to leave. Only has an effect when "dreamsanity" is true.
         "skipMeiaPuzzles": false
